@@ -12,6 +12,9 @@ import org.json.JSONObject
 
 /** 对话状态：真实消息列表 + 持久化 + 调模型。 */
 class ChatViewModel(private val store: SettingsStore, private val tools: DeviceTools? = null) {
+    // 对话→工具调用链：本地能力无需模型即可执行
+    private var toolDispatcher: ToolDispatcher? = null
+    fun attachDispatcher(d: ToolDispatcher) { toolDispatcher = d }
 
     data class UiMessage(val role: String, val text: String, val isError: Boolean = false)
 
@@ -48,6 +51,15 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
 
         messages.add(UiMessage("user", trimmed))
         persist()
+
+        // 对话→工具：命中本地工具意图时直接执行并回复，不依赖模型/网络
+        val toolResult = toolDispatcher?.handle(trimmed)
+        if (toolResult != null && toolResult.handled) {
+            messages.add(UiMessage("assistant", toolResult.message))
+            persist()
+            onDone()
+            return
+        }
 
         val historySnapshot = messages.filter { !it.isError && it.text.isNotBlank() }
             .map { ModelClient.Message(it.role, it.text) }

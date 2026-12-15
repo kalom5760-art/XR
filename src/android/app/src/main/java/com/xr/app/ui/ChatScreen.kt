@@ -47,7 +47,11 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
     val fontSize = (16 * FontSizes.scaleOf(store.fontScale)).sp
     val listState = rememberLazyListState()
 
-    LaunchedEffect(Unit) { vm.bind(scope); vm.load() }
+    LaunchedEffect(Unit) {
+        vm.bind(scope)
+        vm.attachDispatcher(com.xr.app.data.ToolDispatcher(context))
+        vm.load()
+    }
 
     // 后台运行设置真生效：关闭时，App 退到后台立即停止 TTS 朗读
     androidx.compose.runtime.DisposableEffect(Unit) {
