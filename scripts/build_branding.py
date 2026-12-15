@@ -1,12 +1,51 @@
 #!/usr/bin/env python3
-"""从品牌母版生成 XR 各平台 App 图标。母版：assets/branding/app_icon.png (2048x2048)"""
+"""从品牌母版生成 XR 的 Android App 图标。
+
+母版 assets/branding/app_icon.png 中 R 主体只占画布约 43%，桌面显示偏小。
+本脚本裁出主体并放大约 2 倍（占画布约 86%），再生成各密度 launcher 图标。
+"""
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 MASTER = ROOT / "assets" / "branding" / "app_icon.png"
 ANDROID = ROOT / "assets" / "android"
-IOS = ROOT / "assets" / "ios" / "AppIcon.appiconset"
+
+
+def content_bbox(im: Image.Image):
+    """找出非白主体的边界框。"""
+    w, h = im.size
+    px = im.load()
+    minx, miny, maxx, maxy = w, h, 0, 0
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            r, g, b, a = px[x, y]
+            if a > 30 and (r < 235 or g < 235 or b < 235):
+                minx = min(minx, x); maxx = max(maxx, x)
+                miny = min(miny, y); maxy = max(maxy, y)
+    return minx, miny, maxx, maxy
+
+
+def enlarged_master(im: Image.Image, fill_ratio: float = 0.86, pad_ratio: float = 0.06) -> Image.Image:
+    """裁出主体，按 fill_ratio 放大铺到原尺寸白底画布，保留 pad_ratio 安全边距。"""
+    w, h = im.size
+    bx0, by0, bx1, by1 = content_bbox(im)
+    crop = im.crop((bx0, by0, bx1, by1))
+    cw, ch = crop.size
+
+    # 目标尺寸：原画布的 fill_ratio（约 2 倍于原来的 43%）
+    target = int(w * fill_ratio)
+    scale = min(target / cw, target / ch)
+    nw, nh = int(cw * scale), int(ch * scale)
+    crop = crop.resize((nw, nh), Image.LANCZOS)
+
+    canvas = Image.new("RGBA", (w, h), (255, 255, 255, 255))
+    ox, oy = (w - nw) // 2, (h - nh) // 2
+    if im.mode == "RGBA":
+        canvas.alpha_composite(crop, (ox, oy))
+    else:
+        canvas.paste(crop, (ox, oy))
+    return canvas.convert("RGB")
 
 
 def save_png(src: Image.Image, out: Path, size: int):
@@ -18,10 +57,18 @@ def save_png(src: Image.Image, out: Path, size: int):
 
 def main():
     master = Image.open(MASTER).convert("RGBA")
-    print(f"母版: {MASTER.name} {master.size}")
+    w, h = master.size
+    bx = content_bbox(master)
+    print(f"母版 {w}x{h}；主体 bbox={bx} 占比 {((bx[2]-bx[0])/w):.0%}x{((bx[3]-bx[1])/h):.0%}")
+    big = enlarged_master(master)
+    bx2 = content_bbox(big.convert("RGBA"))
+    print(f"放大后主体占比 {((bx2[2]-bx2[0])/w):.0%}x{((bx2[3]-bx2[1])/h):.0%}")
 
-    # Android 传统 launcher icon（mdpi 基准 48dp）
-    android_densities = {
+    # 保存放大后的母版供复用
+    (ROOT / "assets" / "branding" / "app_icon_enlarged.png").parent.mkdir(parents=True, exist_ok=True)
+    big.save(ROOT / "assets" / "branding" / "app_icon_enlarged.png", "PNG", optimize=True)
+
+    densities = {
         "mipmap-mdpi": 48,
         "mipmap-hdpi": 72,
         "mipmap-xhdpi": 96,
@@ -29,57 +76,20 @@ def main():
         "mipmap-xxxhdpi": 192,
     }
     print("Android launcher icons:")
-    for folder, size in android_densities.items():
-        save_png(master, ANDROID / folder / "ic_launcher.png", size)
-        save_png(master, ANDROID / folder / "ic_launcher_round.png", size)
+    for folder, size in densities.items():
+        save_png(big, ANDROID / folder / "ic_launcher.png", size)
+        save_png(big, ANDROID / folder / "ic_launcher_round.png", size)
 
-    # Android adaptive icon 前景（108dp，安全区 66dp 居中 → 母版缩放留边）
+    # adaptive 前景：放大主体放进安全区
     fg_size = 432
-    fg = master.resize((int(fg_size * 0.62), int(fg_size * 0.62)), Image.LANCZOS)
+    inner = int(fg_size * 0.72)
+    fg = big.resize((inner, inner), Image.LANCZOS)
     fg_canvas = Image.new("RGBA", (fg_size, fg_size), (255, 255, 255, 0))
-    off = (fg_size - fg.width) // 2
-    fg_canvas.alpha_composite(fg, (off, off))
+    off = (fg_size - inner) // 2
+    fg_canvas.paste(fg, (off, off))
     (ANDROID / "mipmap-xxxhdpi").mkdir(parents=True, exist_ok=True)
     fg_canvas.save(ANDROID / "mipmap-xxxhdpi" / "ic_launcher_foreground.png", "PNG", optimize=True)
-    print(f"  assets/android/mipmap-xxxhdpi/ic_launcher_foreground.png  {fg_size}x{fg_size}")
-
-    # iOS AppIcon：通用 iOS + iPad + iPhone 全套
-    ios_sizes = [
-        ("Icon-20@2x.png", 40), ("Icon-20@3x.png", 60),
-        ("Icon-29@2x.png", 58), ("Icon-29@3x.png", 87),
-        ("Icon-40@2x.png", 80), ("Icon-40@3x.png", 120),
-        ("Icon-60@2x.png", 120), ("Icon-60@3x.png", 180),
-        ("Icon-76@2x.png", 152), ("Icon-83.5@2x.png", 167),
-        ("Icon-1024.png", 1024),
-    ]
-    print("iOS AppIcon:")
-    for name, size in ios_sizes:
-        save_png(master, IOS / name, size)
-
-    # Contents.json
-    entries = []
-
-    def entry(idiom, size, scale, filename=None):
-        d = {"idiom": idiom, "size": size, "scale": scale}
-        if filename:
-            d["filename"] = filename
-        entries.append(d)
-
-    entry("20", "20x20", "2x", "Icon-20@2x.png")
-    entry("20", "20x20", "3x", "Icon-20@3x.png")
-    entry("29", "29x29", "2x", "Icon-29@2x.png")
-    entry("29", "29x29", "3x", "Icon-29@3x.png")
-    entry("40", "40x40", "2x", "Icon-40@2x.png")
-    entry("40", "40x40", "3x", "Icon-40@3x.png")
-    entry("60", "60x60", "2x", "Icon-60@2x.png")
-    entry("60", "60x60", "3x", "Icon-60@3x.png")
-    entry("76", "76x76", "2x", "Icon-76@2x.png")
-    entry("83.5", "83.5x83.5", "2x", "Icon-83.5@2x.png")
-    entry("universal", "1024x1024", "1x", "Icon-1024.png")
-    import json
-    contents = {"images": entries, "info": {"author": "xcode", "version": 1}}
-    (IOS / "Contents.json").write_text(json.dumps(contents, indent=2) + "\n", encoding="utf-8")
-    print(f"  {IOS.relative_to(ROOT)}/Contents.json")
+    print(f"  adaptive foreground {fg_size}x{fg_size}")
 
 
 if __name__ == "__main__":
