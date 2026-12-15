@@ -76,7 +76,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.theme.XRTheme
 
 private enum class Trailing { Arrow, Switch, None }
-private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, ResetMemory, About }
+private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, ResetMemory, About, PhoneTools, Skills, SearchSettings }
 
 private data class SettingItem(
     val key: String,
@@ -132,17 +132,17 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
         SettingItem("custom_model", "模型标识", Icons.Filled.Build, Gray, action = Action.Text)
     )),
     SettingGroup("能力", listOf(
-        SettingItem("手机操控", "手机操控", Icons.Filled.Phone, Orange, Trailing.Switch, Action.SwitchToggle),
+        SettingItem("手机操控", "手机操控", Icons.Filled.Phone, Orange, Trailing.Arrow, Action.PhoneTools),
         SettingItem("search_mode", "联网搜索", Icons.Filled.LocationOn, Blue, action = Action.Single,
             options = listOf("默认", "始终开启", "始终关闭")),
+        SettingItem("search_test", "搜索测试", Icons.Filled.Search, Blue, action = Action.SearchSettings),
         SettingItem("image_video", "图像与视频", Icons.Filled.PlayArrow, Pink, action = Action.Info,
             infoLines = listOf("图像识别：准备中", "视频处理：准备中", "媒体读写：准备中")),
-        SettingItem("skills", "技能 Skills", Icons.Filled.Star, Purple, action = Action.Info,
-            infoLines = listOf("本机技能：${dev.skillCount} 个", "存放位置：filesDir/skills", "兼容 SKILL.md 格式", "把技能文件夹放进去即可被识别")),
+        SettingItem("skills", "技能 Skills", Icons.Filled.Star, Purple, action = Action.Skills),
         SettingItem("triggers", "触发配置", Icons.Filled.Settings, Amber, action = Action.Info,
             infoLines = listOf("快捷指令：未配置", "定时触发：未配置", "分享面板：未配置")),
         SettingItem("sandbox", "Linux 沙箱", Icons.Filled.Build, Teal, action = Action.Info,
-            infoLines = listOf("状态：运行中", "内核：iSH / PRoot", "发行版：Alpine", "沙箱功能将在后续版本启用")),
+            infoLines = listOf("状态：运行中", "内核：PRoot", "发行版：Alpine", "沙箱功能将在后续版本启用")),
         SettingItem("memory", "记忆管理", Icons.Filled.List, Gray, action = Action.ResetMemory)
     )),
     SettingGroup("外观", listOf(
@@ -188,7 +188,14 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onThemeApplied: () -> Unit = {}, onAbout: () -> Unit = {}) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onThemeApplied: () -> Unit = {},
+    onAbout: () -> Unit = {},
+    onPhoneTools: () -> Unit = {},
+    onSkills: () -> Unit = {},
+    onSearchTest: () -> Unit = {}
+) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     var query by remember { mutableStateOf("") }
@@ -285,6 +292,9 @@ fun SettingsScreen(onBack: () -> Unit, onThemeApplied: () -> Unit = {}, onAbout:
                                         }, emptyList(), item.isPassword, emptyList())
                                         Action.Info -> detail = Detail(item.key, item.title, "info", "", emptyList(), false, item.infoLines)
                                         Action.About -> onAbout()
+                                        Action.PhoneTools -> onPhoneTools()
+                                        Action.Skills -> onSkills()
+                                        Action.SearchSettings -> onSearchTest()
                                         Action.SystemPermission -> openAppDetails(context)
                                         Action.Notification -> openNotificationSettings(context)
                                         Action.ResetMemory -> {
@@ -319,7 +329,6 @@ private fun readValue(store: SettingsStore, item: SettingItem, rev: Int): String
     "language" -> store.language
     "voice" -> store.voice
     "performance" -> store.performance
-    "skills" -> "6 个"
     "about" -> "0.1.0"
     "sandbox", "local_engine" -> "运行中"
     "engine_params" -> "本机"

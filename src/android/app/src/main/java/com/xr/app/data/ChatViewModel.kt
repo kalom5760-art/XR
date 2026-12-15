@@ -19,6 +19,7 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
     var isThinking = false
 
     private val modelClient = ModelClient()
+    private val webSearch = WebSearch()
     private var scope: CoroutineScope? = null
 
     fun bind(scope: CoroutineScope) { this.scope = scope }
@@ -49,11 +50,19 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
 
         scope?.launch(Dispatchers.Main) {
             val model = resolveModel(store)
+
+            // 联网搜索：按设置决定是否搜索并注入上下文
+            val effectiveSystem = StringBuilder(store.systemPrompt)
+            if (shouldSearch(trimmed)) {
+                val ctx = webSearch.searchContext(trimmed)
+                if (ctx.isNotBlank()) effectiveSystem.append("\n\n").append(ctx)
+            }
+
             val result = modelClient.chat(
                 baseUrl = resolveBaseUrl(store, store.model),
                 apiKey = store.apiKey,
                 model = model,
-                systemPrompt = store.systemPrompt,
+                systemPrompt = effectiveSystem.toString(),
                 history = historySnapshot.dropLast(1), // 占位回复不算历史
                 userText = trimmed
             )
@@ -89,6 +98,18 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
             arr.put(JSONObject().put("role", m.role).put("content", m.text))
         }
         store.chatHistory = arr.toString()
+    }
+
+    /** 是否对本次提问联网搜索。 */
+    private fun shouldSearch(text: String): Boolean {
+        return when (store.searchMode) {
+            "始终开启" -> true
+            "始终关闭" -> false
+            else -> { // 默认：命中搜索意图才搜
+                val kw = listOf("搜索", "查", "新闻", "最新", "今天", "天气", "多少钱", "怎么样", "?", "？", "搜一下", "查找", "谁是", "什么时候")
+                kw.any { text.contains(it, ignoreCase = true) }
+            }
+        }
     }
 
     private fun resolveBaseUrl(store: SettingsStore, model: String): String {

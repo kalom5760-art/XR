@@ -17,7 +17,10 @@ import androidx.navigation.compose.rememberNavController
 import com.xr.app.data.SettingsStore
 import com.xr.app.ui.AboutScreen
 import com.xr.app.ui.ChatScreen
+import com.xr.app.ui.PhoneToolsScreen
+import com.xr.app.ui.SearchTestScreen
 import com.xr.app.ui.SettingsScreen
+import com.xr.app.ui.SkillsScreen
 import com.xr.app.ui.theme.XRTheme
 
 class MainActivity : ComponentActivity() {
@@ -61,12 +64,16 @@ fun XRApp() {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     onThemeApplied = { themeRev++ },
-                    onAbout = { navController.navigate(route = "about") }
+                    onAbout = { navController.navigate(route = "about") },
+                    onPhoneTools = { navController.navigate(route = "phonetools") },
+                    onSkills = { navController.navigate(route = "skills") },
+                    onSearchTest = { navController.navigate(route = "searchtest") }
                 )
             }
-            composable("about") {
-                AboutScreen(onBack = { navController.popBackStack() })
-            }
+            composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
+            composable("phonetools") { PhoneToolsScreen(onBack = { navController.popBackStack() }) }
+            composable("skills") { SkillsScreen(onBack = { navController.popBackStack() }) }
+            composable("searchtest") { SearchTestScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }
