@@ -8,6 +8,8 @@ import android.os.Bundle
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +24,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.AboutScreen
 import com.xr.app.ui.ChatScreen
 import com.xr.app.ui.MediaScreen
+import com.xr.app.ui.ModelConfigScreen
 import com.xr.app.ui.PhoneToolsScreen
 import com.xr.app.ui.SandboxScreen
 import com.xr.app.ui.SearchTestScreen
@@ -87,9 +90,21 @@ fun XRApp() {
 
     XRTheme(darkTheme = darkTheme, motionEnabled = store.switchOn("动效与过渡", true)) {
         val navController = rememberNavController()
-        NavHost(navController = navController, startDestination = "chat") {
+        val exitApp = { (context as? android.app.Activity)?.finish(); Unit }
+        // 跳转不用淡入淡出：显式关闭所有过渡动画，直接切换
+        NavHost(
+            navController = navController,
+            startDestination = "chat",
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None }
+        ) {
             composable("chat") {
-                ChatScreen(onSettings = { navController.navigate(route = "settings") })
+                ChatScreen(
+                    onSettings = { navController.navigate(route = "settings") },
+                    onBack = exitApp
+                )
             }
             composable("settings") {
                 SettingsScreen(
@@ -101,7 +116,8 @@ fun XRApp() {
                     onSearchTest = { navController.navigate(route = "searchtest") },
                     onMedia = { navController.navigate(route = "media") },
                     onTriggers = { navController.navigate(route = "triggers") },
-                    onSandbox = { navController.navigate(route = "sandbox") }
+                    onSandbox = { navController.navigate(route = "sandbox") },
+                    onModelConfig = { navController.navigate(route = "modelconfig") }
                 )
             }
             composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
@@ -111,6 +127,7 @@ fun XRApp() {
             composable("media") { MediaScreen(onBack = { navController.popBackStack() }) }
             composable("triggers") { TriggersScreen(onBack = { navController.popBackStack() }) }
             composable("sandbox") { SandboxScreen(onBack = { navController.popBackStack() }) }
+            composable("modelconfig") { ModelConfigScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }

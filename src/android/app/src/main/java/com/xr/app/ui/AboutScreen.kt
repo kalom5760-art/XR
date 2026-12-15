@@ -59,23 +59,32 @@ fun AboutScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf("尚未检查更新") }
     var checking by remember { mutableStateOf(false) }
     var release by remember { mutableStateOf<UpdateChecker.Release?>(null) }
+    var updateState by remember { mutableStateOf("") }
 
     fun check() {
         checking = true
         status = "正在检查…"
         release = null
+        updateState = ""
         scope.launch {
             val r = checker.latest(store.githubToken)
             checking = false
             if (r.ok && r.release != null) {
                 release = r.release
                 val cmp = compareVersion(r.release.version, localVersion)
-                status = when {
-                    cmp > 0 -> "发现新版本 ${r.release.version}（当前 $localVersion）"
-                    cmp == 0 -> "已是最新版本 $localVersion"
-                    else -> "当前版本 $localVersion 高于仓库最新 ${r.release.version}"
+                updateState = when {
+                    cmp > 0 -> "new"
+                    cmp == 0 -> "up-to-date"
+                    else -> "older"
+                }
+                status = when (updateState) {
+                    "new" -> "发现新版本 ${r.release.version}（当前 $localVersion）"
+                    "up-to-date" -> "已是最新版本 $localVersion"
+                    "older" -> "当前版本 $localVersion 高于仓库最新 ${r.release.version}"
+                    else -> ""
                 }
             } else {
+                updateState = ""
                 status = r.error ?: "检查失败"
             }
         }
@@ -130,7 +139,8 @@ fun AboutScreen(onBack: () -> Unit) {
                 color = if (status.contains("新版本")) Color(0xFFE48744)
                 else MaterialTheme.colorScheme.onSurfaceVariant)
 
-            release?.let { rel ->
+            if (updateState == "new" && release != null) {
+                val rel = release!!
                 Spacer(Modifier.height(12.dp))
                 Text("更新说明：${rel.notes}", fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

@@ -76,7 +76,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.theme.XRTheme
 
 private enum class Trailing { Arrow, Switch, None }
-private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox }
+private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox, ModelConfig }
 
 private data class SettingItem(
     val key: String,
@@ -122,14 +122,8 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
     val dev = context.deviceInfo()
     return listOf(
     SettingGroup("AI", listOf(
-        SettingItem("model", "模型", Icons.Filled.Build, Blue, action = Action.Single,
-            options = listOf("Lynkr Auto", "Claude", "GPT-4o", "Gemini")),
-        SettingItem("tool_permission", "工具权限", Icons.Filled.Lock, Green, action = Action.Single,
-            options = listOf("完全权限", "仅允许安全工具", "全部询问")),
-        SettingItem("system_prompt", "人设与系统提示词", Icons.Filled.AccountCircle, Purple, action = Action.Text),
-        SettingItem("api_key", "API 密钥", Icons.Filled.Lock, Gray, action = Action.Text, isPassword = true),
-        SettingItem("base_url", "接口地址", Icons.Filled.LocationOn, Teal, action = Action.Text),
-        SettingItem("custom_model", "模型标识", Icons.Filled.Build, Gray, action = Action.Text)
+        SettingItem("model", "模型", Icons.Filled.Build, Blue, trailing = Trailing.Arrow,
+            action = Action.ModelConfig, options = emptyList())
     )),
     SettingGroup("能力", listOf(
         SettingItem("手机操控", "手机操控", Icons.Filled.Phone, Orange, Trailing.Arrow, Action.PhoneTools),
@@ -195,7 +189,8 @@ fun SettingsScreen(
     onSearchTest: () -> Unit = {},
     onMedia: () -> Unit = {},
     onTriggers: () -> Unit = {},
-    onSandbox: () -> Unit = {}
+    onSandbox: () -> Unit = {},
+    onModelConfig: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
@@ -278,10 +273,13 @@ fun SettingsScreen(
                             SettingRow(
                                 item = item,
                                 displayValue = displayValue,
-                                checked = if (item.trailing == Trailing.Switch) store.switchOn(item.key) else false,
+                                checked = if (item.action == Action.Notification) {
+                                    com.xr.app.data.AppNotifier.isEnabled(context) &&
+                                        com.xr.app.data.AppNotifier.hasPostPermission(context)
+                                } else if (item.trailing == Trailing.Switch) store.switchOn(item.key) else false,
                                 onCheckedChange = { v ->
                                     store.setSwitch(item.key, v)
-                                    if (item.action == Action.Notification && v) openNotificationSettings(context)
+                                    if (item.action == Action.Notification) openNotificationSettings(context)
                                     rev++
                                 },
                                 onClick = {
@@ -303,6 +301,7 @@ fun SettingsScreen(
                                         Action.Media -> onMedia()
                                         Action.Triggers -> onTriggers()
                                         Action.Sandbox -> onSandbox()
+                                        Action.ModelConfig -> onModelConfig()
                                         Action.SystemPermission -> openAppDetails(context)
                                         Action.Notification -> openNotificationSettings(context)
                                         Action.TestNotification -> {
@@ -327,7 +326,7 @@ fun SettingsScreen(
 }
 
 private fun readValue(store: SettingsStore, item: SettingItem, rev: Int): String? = when (item.key) {
-    "model" -> store.model
+    "model" -> store.customModel
     "tool_permission" -> store.toolPermission
     "system_prompt" -> if (store.systemPrompt.isBlank()) "未设置" else "已设置"
     "api_key" -> if (store.apiKey.isBlank()) "未设置" else "已配置"
@@ -345,7 +344,7 @@ private fun readValue(store: SettingsStore, item: SettingItem, rev: Int): String
     "sandbox", "local_engine" -> "运行中"
     "engine_params" -> "本机"
     "help" -> "问 AI"
-    "notification" -> if (store.switchOn("notification")) "已开启" else "已关闭"
+
     else -> null
 }
 

@@ -31,7 +31,7 @@ class SettingsStore(context: Context) {
         set(value) = putString("language", value)
 
     var model: String
-        get() = getString("model", "Lynkr Auto")
+        get() = getString("model", "Claude")
         set(value) = putString("model", value)
 
     var apiKey: String

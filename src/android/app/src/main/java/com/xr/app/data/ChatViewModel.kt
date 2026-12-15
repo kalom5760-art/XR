@@ -161,21 +161,10 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
         }
     }
 
-    private fun resolveBaseUrl(store: SettingsStore, model: String): String {
-        // 用户可以自定义端点；否则按模型给默认 OpenAI 兼容端点
-        val custom = store.baseUrl
-        if (custom.isNotBlank() && custom != "https://api.openai.com/v1") return custom
-        return when (model) {
-            "Claude" -> "https://api.anthropic.com/v1"
-            "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/openai"
-            else -> "https://api.openai.com/v1"
-        }
-    }
+    // 完全由用户在设置里填的端点与模型标识决定（BYO：自带模型）
+    private fun resolveBaseUrl(store: SettingsStore, model: String): String =
+        store.baseUrl.ifBlank { "https://api.openai.com/v1" }
 
-    private fun resolveModel(store: SettingsStore): String = when (store.model) {
-        "Claude" -> "claude-3-5-sonnet-latest"
-        "Gemini" -> "gemini-1.5-flash"
-        "GPT-4o" -> "gpt-4o"
-        else -> store.customModel.ifBlank { "gpt-4o-mini" }
-    }
+    private fun resolveModel(store: SettingsStore): String =
+        store.customModel.ifBlank { "gpt-4o-mini" }
 }

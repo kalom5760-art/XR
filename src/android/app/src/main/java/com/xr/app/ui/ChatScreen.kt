@@ -3,8 +3,10 @@ package com.xr.app.ui
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,7 +42,7 @@ import com.xr.app.ui.theme.FontSizes
 import com.xr.app.ui.theme.XRTheme
 
 @Composable
-fun ChatScreen(onSettings: () -> Unit = {}) {
+fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val store = remember { SettingsStore.get(context) }
@@ -47,7 +50,7 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
     val vm = remember { ChatViewModel(store, deviceTools) }
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
-    var modelLabel by remember { mutableStateOf(store.model) }
+    var modelLabel by remember { mutableStateOf(store.customModel) }
     val fontSize = (16 * FontSizes.scaleOf(store.fontScale)).sp
     val listState = rememberLazyListState()
 
@@ -56,6 +59,14 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
         vm.attachDispatcher(com.xr.app.data.ToolDispatcher(context))
         vm.attachPlan(com.xr.app.data.ToolPlan(context))
         vm.load()
+    }
+
+    // 键盘收起检测：键盘从"显示"变"隐藏"时主动清除焦点，输入区恢复静止态
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    var wasImeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (wasImeVisible && !imeVisible) focusManager.clearFocus()
+        wasImeVisible = imeVisible
     }
 
     // 后台运行设置真生效：关闭时，App 退到后台立即停止 TTS 朗读
@@ -70,15 +81,13 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
         onDispose { owner?.lifecycle?.removeObserver(observer); deviceTools.shutdown() }
     }
 
-    fun refreshModel() { modelLabel = store.model }
+    fun refreshModel() { modelLabel = store.customModel }
 
-    // 副标题跟随模型：不再写死"OpenAI · 自动路由"
-    val subtitle = when (modelLabel) {
-        "Claude" -> "Anthropic · Claude"
-        "GPT-4o" -> "OpenAI · GPT-4o"
-        "Gemini" -> "Google · Gemini"
-        else -> "OpenAI · 自动路由"
-    }
+    // 标题与副标题跟随用户填写的模型标识与接口
+    val subtitle = runCatching {
+        val host = java.net.URI(store.baseUrl).host ?: ""
+        host
+    }.getOrDefault("") .let { if (it.isBlank()) "自带模型" else it }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -98,7 +107,7 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
                 model = modelLabel,
                 subtitle = subtitle,
                 onSettings = { refreshModel(); onSettings() },
-                onBack = { /* 主对话页：返回留空，由系统返回键处理退出 */ },
+                onBack = onBack,
                 fontSize = fontSize
             )
 
