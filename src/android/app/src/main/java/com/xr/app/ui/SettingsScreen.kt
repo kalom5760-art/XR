@@ -169,7 +169,7 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
     )),
     SettingGroup("引擎", listOf(
         SettingItem("local_engine", "本机引擎", Icons.Filled.Send, Teal, action = Action.Info,
-            infoLines = listOf("状态：运行中", "版本：XR 0.1.0", "架构：Compose / Android")),
+            infoLines = listOf("状态：运行中", "版本：XR ${com.xr.app.BuildConfig.VERSION_NAME}", "架构：Compose / Android")),
         SettingItem("engine_params", "引擎参数", Icons.Filled.Build, Blue, action = Action.Info,
             infoLines = listOf("目标 API：34", "最低 API：26", "存储：SharedPreferences"))
     )),
@@ -341,7 +341,7 @@ private fun readValue(store: SettingsStore, item: SettingItem, rev: Int): String
     "language" -> store.language
     "voice" -> store.voice
     "performance" -> store.performance
-    "about" -> "0.1.0"
+    "about" -> com.xr.app.BuildConfig.VERSION_NAME
     "sandbox", "local_engine" -> "运行中"
     "engine_params" -> "本机"
     "help" -> "问 AI"
@@ -446,7 +446,7 @@ private fun EngineCard() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).background(Green, CircleShape))
                     Spacer(Modifier.width(6.dp))
-                    Text(text = "运行中 · XR 0.1.0", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = "运行中 · XR ${com.xr.app.BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Icon(Icons.Filled.PlayArrow, contentDescription = null,
