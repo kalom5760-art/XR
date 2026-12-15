@@ -183,7 +183,7 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
         SettingItem("diagnostics", "诊断", Icons.Filled.CheckCircle, Pink, action = Action.Info,
             infoLines = listOf("应用：运行正常", "网络：${dev.network}", "勿扰模式：${dev.dnd}", "存储：${context.filesDir.absolutePath}")),
         SettingItem("about", "关于 XR", Icons.Filled.Info, Orange, action = Action.Info,
-            infoLines = listOf("XR — Your private, on-device AI agent.", "版本：0.1.0", "许可证：GPL-3.0"))
+            infoLines = listOf("XR — Your private, on-device AI agent.", "版本：0.1.0", "私有项目 · 仅限授权使用"))
     ))
     )
 }

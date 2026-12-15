@@ -1,13 +1,12 @@
 # XR
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Platforms](https://img.shields.io/badge/Platforms-iOS%20%7C%20Android-lightgrey.svg)](#platforms)
+[![Platforms](https://img.shields.io/badge/Platforms-Android-lightgrey.svg)](#platforms)
 
 **Your private, on-device AI agent.**
 
-XR 是一款跨平台（iOS / Android）的设备端 AI Agent 应用。它把 Claude、GPT、Gemini 等主流大模型接入原生移动体验，并给模型一台"真正的电脑"——在设备上运行的完整 Linux shell、浏览器自动化、可扩展技能、持久记忆和深度系统集成。
+XR 是一款 Android 平台的设备端 AI Agent 应用。它把 Claude、GPT、Gemini 等主流大模型接入原生移动体验，并给模型一台"真正的电脑"——在设备上运行的完整 Linux shell、浏览器自动化、可扩展技能、持久记忆和深度系统集成。
 
-**完全免费、完全开源。**
+**私有项目，仅供授权使用。源码不对外公开。**
 
 产品理念：在 AI 时代，技术设计与代码不再是产品的护城河；最好的 Agent 来自与使用者的紧密反馈循环——用户的期待与反馈，才是让产品收敛成型的力量。
 
@@ -64,10 +63,10 @@ scripts/          构建与开发者工具
 python scripts/build_branding.py
 ```
 
-## 许可证
+## 使用声明
 
-XR 基于 GNU General Public License v3.0 发布。
+本项目为私有项目，源码仅供授权访问。未经许可，不得复制、分发或公开本项目源码。
 
 ## 致谢
 
-XR 站在大量开源项目的肩膀上。沙箱核心：iSH（iOS 上的 Linux 用户态模拟）、PRoot（Android 上的用户态 chroot）、Alpine Linux（minirootfs）。媒体与文本：FFmpeg、LAME、cppjieba、KaTeX。完整清单见 THIRD_PARTY_LICENSES.md。
+XR 的实现受益于多个开源项目（如 iSH、PRoot、Alpine Linux、FFmpeg 等），在此致谢。本项目自身为私有项目，不对外开源。

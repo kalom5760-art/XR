@@ -7,7 +7,7 @@ XR 与 OpenMinis 定位一致：**跨平台、设备端、私有的 AI Agent**�
 - 面向 iOS 与 Android 的原生应用
 - 用户自带模型（BYO Model）：Claude / GPT / Gemini 等，通过 API Key 或账号登录
 - 给 Agent 一台"真正的电脑"：设备端 Linux 沙箱 + 浏览器自动化 + 设备工具 + 持久记忆
-- 免费、开源（GPLv3）
+- 私有项目，仅供授权使用
 
 ## 二、核心能力层
 
