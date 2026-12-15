@@ -1,0 +1,29 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+local.properties
+
+# 本机工具链（体积大、非源码，不入库）
+tools/
+app/libs/
+
+# iOS（本项目已不使用，仅保留目录占位时可忽略）
+src/ios/
+
+# 设计过程调试截图（保留最终定稿即可）
+docs/design/review/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc

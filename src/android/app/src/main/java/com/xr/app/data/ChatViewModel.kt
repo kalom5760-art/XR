@@ -1,0 +1,111 @@
+package com.xr.app.data
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateListOf
+import com.xr.app.data.DeviceTools
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** 对话状态：真实消息列表 + 持久化 + 调模型。 */
+class ChatViewModel(private val store: SettingsStore, private val tools: DeviceTools? = null) {
+
+    data class UiMessage(val role: String, val text: String, val isError: Boolean = false)
+
+    val messages = mutableStateListOf<UiMessage>()
+    var isThinking = false
+
+    private val modelClient = ModelClient()
+    private var scope: CoroutineScope? = null
+
+    fun bind(scope: CoroutineScope) { this.scope = scope }
+
+    fun load() {
+        runCatching {
+            val arr = JSONArray(store.chatHistory)
+            messages.clear()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                messages.add(UiMessage(o.optString("role"), o.optString("content")))
+            }
+        }
+    }
+
+    fun send(text: String, onDone: () -> Unit = {}) {
+        val trimmed = text.trim()
+        if (trimmed.isBlank() || isThinking) return
+
+        messages.add(UiMessage("user", trimmed))
+        persist()
+
+        val historySnapshot = messages.filter { !it.isError && it.text.isNotBlank() }
+            .map { ModelClient.Message(it.role, it.text) }
+
+        isThinking = true
+        messages.add(UiMessage("assistant", "", isError = false)) // 占位，显示"思考中"
+
+        scope?.launch(Dispatchers.Main) {
+            val model = resolveModel(store)
+            val result = modelClient.chat(
+                baseUrl = resolveBaseUrl(store, store.model),
+                apiKey = store.apiKey,
+                model = model,
+                systemPrompt = store.systemPrompt,
+                history = historySnapshot.dropLast(1), // 占位回复不算历史
+                userText = trimmed
+            )
+            // 移除占位
+            if (messages.isNotEmpty() && messages.last().text.isBlank()) messages.removeAt(messages.lastIndex)
+
+            if (result.ok) {
+                messages.add(UiMessage("assistant", result.text))
+                // 语音朗读：设置里语音非"关闭"时朗读回复
+                if (store.voice != "关闭") tools?.speak(result.text)
+            } else {
+                messages.add(UiMessage("assistant", result.error ?: "出错了", isError = true))
+            }
+            isThinking = false
+            persist()
+            onDone()
+        }
+    }
+
+    fun clear() {
+        messages.clear()
+        store.clearMemory()
+    }
+
+    fun refreshFromStore() {
+        // 记忆被外部清空后同步
+        if (store.memoryCount == 0 && messages.isNotEmpty()) messages.clear()
+    }
+
+    private fun persist() {
+        val arr = JSONArray()
+        messages.filter { !it.isError && it.text.isNotBlank() }.forEach { m ->
+            arr.put(JSONObject().put("role", m.role).put("content", m.text))
+        }
+        store.chatHistory = arr.toString()
+    }
+
+    private fun resolveBaseUrl(store: SettingsStore, model: String): String {
+        // 用户可以自定义端点；否则按模型给默认 OpenAI 兼容端点
+        val custom = store.baseUrl
+        if (custom.isNotBlank() && custom != "https://api.openai.com/v1") return custom
+        return when (model) {
+            "Claude" -> "https://api.anthropic.com/v1"
+            "Gemini" -> "https://generativelanguage.googleapis.com/v1beta/openai"
+            else -> "https://api.openai.com/v1"
+        }
+    }
+
+    private fun resolveModel(store: SettingsStore): String = when (store.model) {
+        "Claude" -> "claude-3-5-sonnet-latest"
+        "Gemini" -> "gemini-1.5-flash"
+        "GPT-4o" -> "gpt-4o"
+        else -> store.customModel.ifBlank { "gpt-4o-mini" }
+    }
+}

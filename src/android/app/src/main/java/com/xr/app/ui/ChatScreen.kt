@@ -1,0 +1,125 @@
+package com.xr.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xr.app.data.ChatViewModel
+import com.xr.app.data.DeviceTools
+import com.xr.app.data.SettingsStore
+import com.xr.app.ui.theme.FontSizes
+import com.xr.app.ui.theme.XRTheme
+
+@Composable
+fun ChatScreen(onSettings: () -> Unit = {}) {
+    val context = LocalContext.current
+    val store = remember { SettingsStore.get(context) }
+    val vm = remember { ChatViewModel(store, DeviceTools(context)) }
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+    var modelLabel by remember { mutableStateOf(store.model) }
+    val fontSize = (16 * FontSizes.scaleOf(store.fontScale)).sp
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(Unit) { vm.bind(scope); vm.load() }
+
+    fun refreshModel() { modelLabel = store.model }
+
+    // 副标题跟随模型：不再写死"OpenAI · 自动路由"
+    val subtitle = when (modelLabel) {
+        "Claude" -> "Anthropic · Claude"
+        "GPT-4o" -> "OpenAI · GPT-4o"
+        "Gemini" -> "Google · Gemini"
+        else -> "OpenAI · 自动路由"
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+        ) {
+            ChatTopBar(
+                model = modelLabel,
+                subtitle = subtitle,
+                onSettings = { refreshModel(); onSettings() },
+                onBack = { /* 主对话页：返回留空，由系统返回键处理退出 */ },
+                fontSize = fontSize
+            )
+
+            if (vm.messages.isEmpty() && !vm.isThinking) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "有什么可以帮你？",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f),
+                        fontSize = fontSize,
+                        fontWeight = FontWeight.Light,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                LaunchedEffect(vm.messages.size) {
+                    if (vm.messages.isNotEmpty()) listState.animateScrollToItem(vm.messages.size - 1)
+                }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                ) {
+                    items(vm.messages) { m ->
+                        MessageBubble(
+                            role = m.role,
+                            text = m.text,
+                            isError = m.isError,
+                            thinking = vm.isThinking && m.text.isBlank(),
+                            fontSize = fontSize
+                        )
+                    }
+                }
+            }
+
+            // imePadding 只作用于输入区：键盘弹出时只压缩这里，发送键保持在键盘上方可见可点
+            Composer(
+                input = input,
+                onInputChange = { input = it },
+                fontSize = fontSize,
+                enabled = !vm.isThinking,
+                phoneControl = store.switchOn("手机操控", true),
+                onSend = {
+                    val text = input
+                    input = ""
+                    vm.refreshFromStore()
+                    vm.send(text)
+                },
+                modifier = Modifier.imePadding()
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun ChatScreenPreview() { XRTheme { ChatScreen() } }
