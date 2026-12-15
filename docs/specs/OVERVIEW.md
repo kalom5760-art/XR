@@ -7,7 +7,7 @@ XR 定位：**Android 端、设备端的 AI Agent**。
 - 面向 Android 的原生应用
 - 用户自带模型（BYO Model）：Claude / GPT / Gemini 等，通过 API Key 或账号登录
 - 给 Agent 一台"真正的电脑"：设备端 Linux 沙箱 + 浏览器自动化 + 设备工具 + 持久记忆
-- 源码存放于 GitHub 私有仓库，受 GitHub 服务条款与仓库访问协议约束；未经授权不得获取、复制或二次开发
+- 采用源码可见（Source-Available）非商业专有许可：源码公开可看可供学习研究，禁止商用与再分发，详见 LICENSE
 
 ## 二、核心能力层
 

@@ -15,6 +15,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.xr.app.data.SettingsStore
+import com.xr.app.ui.AboutScreen
 import com.xr.app.ui.ChatScreen
 import com.xr.app.ui.SettingsScreen
 import com.xr.app.ui.theme.XRTheme
@@ -59,8 +60,12 @@ fun XRApp() {
             composable("settings") {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
-                    onThemeApplied = { themeRev++ }
+                    onThemeApplied = { themeRev++ },
+                    onAbout = { navController.navigate(route = "about") }
                 )
+            }
+            composable("about") {
+                AboutScreen(onBack = { navController.popBackStack() })
             }
         }
     }

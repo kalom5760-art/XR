@@ -76,7 +76,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.theme.XRTheme
 
 private enum class Trailing { Arrow, Switch, None }
-private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, ResetMemory }
+private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, ResetMemory, About }
 
 private data class SettingItem(
     val key: String,
@@ -182,14 +182,13 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
             infoLines = listOf("Issues：github.com/OpenMinis/OpenMinis/issues", "本项目为 XR 独立实现")),
         SettingItem("diagnostics", "诊断", Icons.Filled.CheckCircle, Pink, action = Action.Info,
             infoLines = listOf("应用：运行正常", "网络：${dev.network}", "勿扰模式：${dev.dnd}", "存储：${context.filesDir.absolutePath}")),
-        SettingItem("about", "关于 XR", Icons.Filled.Info, Orange, action = Action.Info,
-            infoLines = listOf("XR — Your private, on-device AI agent.", "版本：0.1.0", "私有项目 · 仅限授权使用"))
+        SettingItem("about", "关于 XR", Icons.Filled.Info, Orange, action = Action.About)
     ))
     )
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onThemeApplied: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, onThemeApplied: () -> Unit = {}, onAbout: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     var query by remember { mutableStateOf("") }
@@ -219,6 +218,7 @@ fun SettingsScreen(onBack: () -> Unit, onThemeApplied: () -> Unit = {}) {
                     "api_key" -> store.apiKey = text
                     "base_url" -> store.baseUrl = text
                     "custom_model" -> store.customModel = text
+                    "github_token" -> store.githubToken = text
                 }
                 detail = null; rev++
             }
@@ -280,9 +280,11 @@ fun SettingsScreen(onBack: () -> Unit, onThemeApplied: () -> Unit = {}) {
                                             "api_key" -> store.apiKey
                                             "base_url" -> store.baseUrl
                                             "custom_model" -> store.customModel
+                                            "github_token" -> store.githubToken
                                             else -> ""
                                         }, emptyList(), item.isPassword, emptyList())
                                         Action.Info -> detail = Detail(item.key, item.title, "info", "", emptyList(), false, item.infoLines)
+                                        Action.About -> onAbout()
                                         Action.SystemPermission -> openAppDetails(context)
                                         Action.Notification -> openNotificationSettings(context)
                                         Action.ResetMemory -> {
@@ -307,6 +309,7 @@ private fun readValue(store: SettingsStore, item: SettingItem, rev: Int): String
     "tool_permission" -> store.toolPermission
     "system_prompt" -> if (store.systemPrompt.isBlank()) "未设置" else "已设置"
     "api_key" -> if (store.apiKey.isBlank()) "未设置" else "已配置"
+    "github_token" -> if (store.githubToken.isBlank()) "未设置" else "已配置"
     "base_url" -> store.baseUrl
     "custom_model" -> store.customModel
     "search_mode" -> store.searchMode

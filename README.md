@@ -1,12 +1,13 @@
 # XR
 
+[![License: Source-Available](https://img.shields.io/badge/License-Source--Available-orange.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/Platforms-Android-lightgrey.svg)](#platforms)
 
 **Your private, on-device AI agent.**
 
 XR 是一款 Android 平台的设备端 AI Agent 应用。它把 Claude、GPT、Gemini 等主流大模型接入原生移动体验，并给模型一台"真正的电脑"——在设备上运行的完整 Linux shell、浏览器自动化、可扩展技能、持久记忆和深度系统集成。
 
-**源码存放于 GitHub 私有仓库，受 GitHub 协议与仓库访问权限约束；未经授权不得获取、复制或二次开发。**
+**源码可见（Source-Available）项目：源码公开可看、可供个人学习研究，但禁止商用与再分发，违者追究法律责任。详见 [LICENSE](LICENSE)。**
 
 产品理念：在 AI 时代，技术设计与代码不再是产品的护城河；最好的 Agent 来自与使用者的紧密反馈循环——用户的期待与反馈，才是让产品收敛成型的力量。
 
@@ -61,7 +62,11 @@ python scripts/build_branding.py
 
 ## 使用声明
 
-本项目源码存放于 GitHub 私有仓库，访问与使用受 GitHub 服务条款及仓库访问授权约束。未经仓库所有者授权，不得获取、复制、分发、公开或基于本项目进行二次开发。
+本项目采用【源码可见（Source-Available）非商业专有许可】，不是开源软件。源码公开仅供个人学习、研究与非商业性体验。
+
+未经权利人书面授权，禁止：商业使用、二次开发后商用、再分发、以本项目对外提供服务、去除版权与协议声明。违反者将被追究全部法律责任（含停止侵害、下架、赔偿损失及维权费用）。
+
+完整条款见 [LICENSE](LICENSE)。商业授权请联系权利人（kalom5760-art）获取书面许可。
 
 ## 致谢
 

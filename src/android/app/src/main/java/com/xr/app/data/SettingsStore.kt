@@ -46,6 +46,11 @@ class SettingsStore(context: Context) {
         get() = getString("custom_model", "gpt-4o-mini")
         set(value) = putString("custom_model", value)
 
+    /** GitHub 访问令牌：用于读取私有仓库的 Release（检查更新）。仅存本机。 */
+    var githubToken: String
+        get() = getString("github_token", "")
+        set(value) = putString("github_token", value)
+
     var systemPrompt: String
         get() = getString("system_prompt", "")
         set(value) = putString("system_prompt", value)
