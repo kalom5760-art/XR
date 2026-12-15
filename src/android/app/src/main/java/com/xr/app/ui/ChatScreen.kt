@@ -50,6 +50,7 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
     LaunchedEffect(Unit) {
         vm.bind(scope)
         vm.attachDispatcher(com.xr.app.data.ToolDispatcher(context))
+        vm.attachPlan(com.xr.app.data.ToolPlan(context))
         vm.load()
     }
 
@@ -111,8 +112,11 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
                             role = m.role,
                             text = m.text,
                             isError = m.isError,
-                            thinking = vm.isThinking && m.text.isBlank(),
-                            fontSize = fontSize
+                            thinking = vm.isThinking && m.text.isBlank() && m.steps.isEmpty(),
+                            fontSize = fontSize,
+                            steps = m.steps,
+                            stepsRunning = m.stepsRunning,
+                            answer = m.answer
                         )
                     }
                 }

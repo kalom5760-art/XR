@@ -15,8 +15,17 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
     // 对话→工具调用链：本地能力无需模型即可执行
     private var toolDispatcher: ToolDispatcher? = null
     fun attachDispatcher(d: ToolDispatcher) { toolDispatcher = d }
+    private var toolPlan: ToolPlan? = null
+    fun attachPlan(p: ToolPlan) { toolPlan = p }
 
-    data class UiMessage(val role: String, val text: String, val isError: Boolean = false)
+    data class UiMessage(
+        val role: String,
+        val text: String,
+        val isError: Boolean = false,
+        val steps: List<ToolPlan.Step> = emptyList(),
+        val stepsRunning: Boolean = false,
+        val answer: String = ""
+    )
 
     val messages = mutableStateListOf<UiMessage>()
     var isThinking = false
@@ -52,12 +61,33 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
         messages.add(UiMessage("user", trimmed))
         persist()
 
-        // 对话→工具：命中本地工具意图时直接执行并回复，不依赖模型/网络
-        val toolResult = toolDispatcher?.handle(trimmed)
-        if (toolResult != null && toolResult.handled) {
-            messages.add(UiMessage("assistant", toolResult.message))
-            persist()
-            onDone()
+        // 对话→工具：命中本地工具意图时，显示"思考中"→逐步执行步骤→折叠成气泡
+        val plan = toolPlan
+        if (plan != null && plan.supports(trimmed)) {
+            isThinking = true
+            val idx = messages.size
+            messages.add(UiMessage("assistant", "", steps = emptyList(), stepsRunning = true))
+            scope?.launch(Dispatchers.Main) {
+                val collected = mutableListOf<ToolPlan.Step>()
+                val result = plan.execute(trimmed) { s ->
+                    collected.add(s)
+                    // 逐步刷新：每完成一步，更新这条消息的步骤列表
+                    if (idx < messages.size) {
+                        messages[idx] = messages[idx].copy(steps = collected.toList(), stepsRunning = true)
+                    }
+                }
+                if (idx < messages.size) {
+                    messages[idx] = messages[idx].copy(
+                        text = result.finalAnswer,
+                        steps = result.steps,
+                        stepsRunning = false,
+                        answer = result.finalAnswer
+                    )
+                }
+                isThinking = false
+                persist()
+                onDone()
+            }
             return
         }
 
