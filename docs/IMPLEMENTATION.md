@@ -41,7 +41,7 @@
 
 1. 用户在设置填入真实 Key + 端点 → 端到端真实对话点亮（代码已就绪）。
 2. SpeechRecognizer 接语音输入；Calendar/Health 等接设备工具。
-3. 搜索 API 接联网搜索；沙箱（iSH/PRoot）接入。
+3. 搜索 API 接联网搜索；沙箱（PRoot）接入。
 4. SKILL.md 解析器与执行器。
 
 ## 四、关键文件

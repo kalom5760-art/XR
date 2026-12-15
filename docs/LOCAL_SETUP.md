@@ -39,7 +39,7 @@ gradle -version
 
 - 中文路径（Desktop\项目）编译：已在 `gradle.properties` 加 `android.overridePathCheck=true` 通过 AGP 路径检查。
 - 注意：老版 `aapt.exe` 不支持中文路径，校验 APK 时需先复制到纯英文临时路径。
-- iOS 端已按需求忽略，后续只维护 Android。
+- 本项目仅维护 Android 端。
 
 ## 包名与版本
 
