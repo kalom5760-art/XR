@@ -1,7 +1,11 @@
 package com.xr.app
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -17,13 +21,40 @@ import androidx.navigation.compose.rememberNavController
 import com.xr.app.data.SettingsStore
 import com.xr.app.ui.AboutScreen
 import com.xr.app.ui.ChatScreen
+import com.xr.app.ui.MediaScreen
 import com.xr.app.ui.PhoneToolsScreen
+import com.xr.app.ui.SandboxScreen
 import com.xr.app.ui.SearchTestScreen
 import com.xr.app.ui.SettingsScreen
 import com.xr.app.ui.SkillsScreen
+import com.xr.app.ui.TriggersScreen
 import com.xr.app.ui.theme.XRTheme
 
+private fun Context.setLocale(locale: Locale): Context {
+    Locale.setDefault(locale)
+    val res = resources
+    val cfg = Configuration(res.configuration)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        cfg.setLocales(android.os.LocaleList(locale))
+    } else {
+        @Suppress("DEPRECATION")
+        cfg.locale = locale
+    }
+    return createConfigurationContext(cfg)
+}
+
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        // 语言真切换：按设置里的语言改变系统 Locale（跟随系统时不覆盖）
+        val store = SettingsStore.get(newBase)
+        val ctx = when (store.language) {
+            "简体中文" -> newBase.setLocale(Locale.SIMPLIFIED_CHINESE)
+            "English" -> newBase.setLocale(Locale.ENGLISH)
+            else -> newBase
+        }
+        super.attachBaseContext(ctx)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { XRApp() }
@@ -54,7 +85,7 @@ fun XRApp() {
     // themeRev 参与重组；读 store.theme 触发刷新
     androidx.compose.runtime.remember(themeRev) { darkTheme }
 
-    XRTheme(darkTheme = darkTheme) {
+    XRTheme(darkTheme = darkTheme, motionEnabled = store.switchOn("动效与过渡", true)) {
         val navController = rememberNavController()
         NavHost(navController = navController, startDestination = "chat") {
             composable("chat") {
@@ -67,13 +98,19 @@ fun XRApp() {
                     onAbout = { navController.navigate(route = "about") },
                     onPhoneTools = { navController.navigate(route = "phonetools") },
                     onSkills = { navController.navigate(route = "skills") },
-                    onSearchTest = { navController.navigate(route = "searchtest") }
+                    onSearchTest = { navController.navigate(route = "searchtest") },
+                    onMedia = { navController.navigate(route = "media") },
+                    onTriggers = { navController.navigate(route = "triggers") },
+                    onSandbox = { navController.navigate(route = "sandbox") }
                 )
             }
             composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
             composable("phonetools") { PhoneToolsScreen(onBack = { navController.popBackStack() }) }
             composable("skills") { SkillsScreen(onBack = { navController.popBackStack() }) }
             composable("searchtest") { SearchTestScreen(onBack = { navController.popBackStack() }) }
+            composable("media") { MediaScreen(onBack = { navController.popBackStack() }) }
+            composable("triggers") { TriggersScreen(onBack = { navController.popBackStack() }) }
+            composable("sandbox") { SandboxScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }

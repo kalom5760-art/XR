@@ -28,7 +28,14 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
         runCatching {
             val arr = JSONArray(store.chatHistory)
             messages.clear()
-            for (i in 0 until arr.length()) {
+            // 性能设置真生效：省电模式只加载最近 10 条历史，减少内存与渲染开销
+            val limit = when (store.performance) {
+                "省电" -> 10
+                "性能" -> Int.MAX_VALUE
+                else -> 50 // 自动
+            }
+            val start = maxOf(0, arr.length() - limit)
+            for (i in start until arr.length()) {
                 val o = arr.getJSONObject(i)
                 messages.add(UiMessage(o.optString("role"), o.optString("content")))
             }

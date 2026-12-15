@@ -39,7 +39,8 @@ import com.xr.app.ui.theme.XRTheme
 fun ChatScreen(onSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
-    val vm = remember { ChatViewModel(store, DeviceTools(context)) }
+    val deviceTools = remember { DeviceTools(context) }
+    val vm = remember { ChatViewModel(store, deviceTools) }
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var modelLabel by remember { mutableStateOf(store.model) }
@@ -47,6 +48,18 @@ fun ChatScreen(onSettings: () -> Unit = {}) {
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) { vm.bind(scope); vm.load() }
+
+    // 后台运行设置真生效：关闭时，App 退到后台立即停止 TTS 朗读
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val owner = context as? androidx.lifecycle.LifecycleOwner
+        val observer = object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                if (!store.switchOn("后台运行", true)) deviceTools.shutdown()
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer); deviceTools.shutdown() }
+    }
 
     fun refreshModel() { modelLabel = store.model }
 

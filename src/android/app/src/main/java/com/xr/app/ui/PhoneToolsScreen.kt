@@ -42,12 +42,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.xr.app.data.PhoneTools
+import com.xr.app.data.SettingsStore
+import com.xr.app.data.PermissionGuard
 
 /** 手机操控面板：每张卡片真实调用一个设备能力，并用 Toast + 状态文字反馈。 */
 @Composable
 fun PhoneToolsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val tools = remember { PhoneTools(context) }
+    val guard = remember { PermissionGuard(SettingsStore.get(context)) }
 
     var status by remember { mutableStateOf("工具已就绪，点按卡片执行") }
     var flashlightOn by remember { mutableStateOf(false) }
@@ -135,9 +138,13 @@ fun PhoneToolsScreen(onBack: () -> Unit) {
                     title = "读取剪贴板",
                     subtitle = clipboard,
                     onClick = {
-                        val value = tools.readClipboard()
-                        clipboard = if (value.isNullOrEmpty()) "（剪贴板为空）" else value
-                        feedback("已读取剪贴板")
+                        if (!guard.allow("剪贴板读取")) {
+                            feedback("工具权限不足：请到设置里调整「工具权限」")
+                        } else {
+                            val value = tools.readClipboard()
+                            clipboard = if (value.isNullOrEmpty()) "（剪贴板为空）" else value
+                            feedback("已读取剪贴板")
+                        }
                     }
                 )
                 Spacer(Modifier.height(12.dp))
@@ -149,13 +156,17 @@ fun PhoneToolsScreen(onBack: () -> Unit) {
                     title = "勿扰模式",
                     subtitle = if (dndOn) "当前：开启（点击关闭）" else "当前：关闭（点击开启）",
                     onClick = {
-                        val target = !dndOn
-                        val ok = tools.setDnd(target)
-                        if (ok) dndOn = target
-                        feedback(
-                            if (ok) "勿扰已${if (target) "开启" else "关闭"}"
-                            else "勿扰切换失败：需要通知使用权"
-                        )
+                        if (!guard.allow("勿扰模式")) {
+                            feedback("工具权限不足：请到设置里调整「工具权限」")
+                        } else {
+                            val target = !dndOn
+                            val ok = tools.setDnd(target)
+                            if (ok) dndOn = target
+                            feedback(
+                                if (ok) "勿扰已${if (target) "开启" else "关闭"}"
+                                else "勿扰切换失败：需要通知使用权"
+                            )
+                        }
                     }
                 )
                 Spacer(Modifier.height(12.dp))

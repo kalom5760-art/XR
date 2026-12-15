@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,14 +39,20 @@ object FontSizes {
     }
 }
 
+/** 动效开关：false 时各组件应以瞬时/无动画响应。 */
+val LocalMotionEnabled = compositionLocalOf { true }
+
 @Composable
 fun XRTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    motionEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
-    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalMotionEnabled provides motionEnabled) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            content = content
+        )
+    }
 }

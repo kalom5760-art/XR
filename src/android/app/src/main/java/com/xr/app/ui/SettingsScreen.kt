@@ -76,7 +76,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.theme.XRTheme
 
 private enum class Trailing { Arrow, Switch, None }
-private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, ResetMemory, About, PhoneTools, Skills, SearchSettings }
+private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox }
 
 private data class SettingItem(
     val key: String,
@@ -136,13 +136,10 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
         SettingItem("search_mode", "联网搜索", Icons.Filled.LocationOn, Blue, action = Action.Single,
             options = listOf("默认", "始终开启", "始终关闭")),
         SettingItem("search_test", "搜索测试", Icons.Filled.Search, Blue, action = Action.SearchSettings),
-        SettingItem("image_video", "图像与视频", Icons.Filled.PlayArrow, Pink, action = Action.Info,
-            infoLines = listOf("图像识别：准备中", "视频处理：准备中", "媒体读写：准备中")),
+        SettingItem("image_video", "图像与视频", Icons.Filled.PlayArrow, Pink, action = Action.Media),
         SettingItem("skills", "技能 Skills", Icons.Filled.Star, Purple, action = Action.Skills),
-        SettingItem("triggers", "触发配置", Icons.Filled.Settings, Amber, action = Action.Info,
-            infoLines = listOf("快捷指令：未配置", "定时触发：未配置", "分享面板：未配置")),
-        SettingItem("sandbox", "Linux 沙箱", Icons.Filled.Build, Teal, action = Action.Info,
-            infoLines = listOf("状态：运行中", "内核：PRoot", "发行版：Alpine", "沙箱功能将在后续版本启用")),
+        SettingItem("triggers", "触发配置", Icons.Filled.Settings, Amber, action = Action.Triggers),
+        SettingItem("sandbox", "Linux 沙箱", Icons.Filled.Build, Teal, action = Action.Sandbox),
         SettingItem("memory", "记忆管理", Icons.Filled.List, Gray, action = Action.ResetMemory)
     )),
     SettingGroup("外观", listOf(
@@ -160,6 +157,7 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
         SettingItem("language", "语言", Icons.Filled.Email, Blue, action = Action.Single,
             options = listOf("跟随系统", "简体中文", "English")),
         SettingItem("notification", "通知", Icons.Filled.Notifications, Pink, Trailing.Switch, Action.Notification),
+        SettingItem("test_notification", "发送测试通知", Icons.Filled.Notifications, Pink, action = Action.TestNotification),
         SettingItem("voice", "语音", Icons.Filled.Phone, Orange, action = Action.Single,
             options = listOf("系统", "轻量", "高质", "关闭")),
         SettingItem("performance", "性能", Icons.Filled.Star, Green, action = Action.Single,
@@ -194,7 +192,10 @@ fun SettingsScreen(
     onAbout: () -> Unit = {},
     onPhoneTools: () -> Unit = {},
     onSkills: () -> Unit = {},
-    onSearchTest: () -> Unit = {}
+    onSearchTest: () -> Unit = {},
+    onMedia: () -> Unit = {},
+    onTriggers: () -> Unit = {},
+    onSandbox: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
@@ -213,7 +214,11 @@ fun SettingsScreen(
                     "search_mode" -> store.searchMode = picked
                     "theme" -> { store.theme = picked; onThemeApplied() }
                     "font_scale" -> store.fontScale = picked
-                    "language" -> store.language = picked
+                    "language" -> {
+                        store.language = picked
+                        // 重建 Activity 让 Locale 生效
+                        (context as? android.app.Activity)?.recreate()
+                    }
                     "voice" -> store.voice = picked
                     "performance" -> store.performance = picked
                 }
@@ -295,8 +300,15 @@ fun SettingsScreen(
                                         Action.PhoneTools -> onPhoneTools()
                                         Action.Skills -> onSkills()
                                         Action.SearchSettings -> onSearchTest()
+                                        Action.Media -> onMedia()
+                                        Action.Triggers -> onTriggers()
+                                        Action.Sandbox -> onSandbox()
                                         Action.SystemPermission -> openAppDetails(context)
                                         Action.Notification -> openNotificationSettings(context)
+                                        Action.TestNotification -> {
+                                            val ok = com.xr.app.data.AppNotifier(context).test()
+                                            Toast.makeText(context, if (ok) "测试通知已发送" else "发送失败，请检查通知权限", Toast.LENGTH_SHORT).show()
+                                        }
                                         Action.ResetMemory -> {
                                             store.clearMemory(); rev++
                                             Toast.makeText(context, "会话记忆已清空", Toast.LENGTH_SHORT).show()
