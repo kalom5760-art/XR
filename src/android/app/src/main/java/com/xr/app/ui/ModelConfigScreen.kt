@@ -14,14 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
@@ -53,12 +50,10 @@ import com.xr.app.data.SettingsStore
 private val ModelConfigOrange = Color(0xFFE48744)
 
 private enum class EditTarget {
-    NONE, CUSTOM_MODEL, BASE_URL, API_KEY, TOOL_PERMISSION, SYSTEM_PROMPT
+    NONE, CUSTOM_MODEL, BASE_URL, API_KEY
 }
 
-private val ToolPermissionOptions = listOf("完全权限", "仅允许安全工具", "全部询问")
-
-/** 模型配置：把模型、接口地址、API 密钥、工具权限与系统提示词集中到一页编辑。 */
+/** 模型配置：模型标识、接口地址、API 密钥三项。 */
 @Composable
 fun ModelConfigScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -69,8 +64,6 @@ fun ModelConfigScreen(onBack: () -> Unit) {
     val baseUrl = remember(rev) { store.baseUrl }
     val apiKey = remember(rev) { store.apiKey }
     val customModel = remember(rev) { store.customModel }
-    val toolPermission = remember(rev) { store.toolPermission }
-    val systemPrompt = remember(rev) { store.systemPrompt }
 
     var editing by remember { mutableStateOf(EditTarget.NONE) }
     var draft by remember { mutableStateOf("") }
@@ -81,20 +74,11 @@ fun ModelConfigScreen(onBack: () -> Unit) {
         Toast.makeText(context, "已保存", Toast.LENGTH_SHORT).show()
     }
 
-    fun pickSingle(target: EditTarget, value: String) {
-        when (target) {
-            EditTarget.TOOL_PERMISSION -> store.toolPermission = value
-            else -> return
-        }
-        saved()
-    }
-
     fun saveText() {
         when (editing) {
             EditTarget.CUSTOM_MODEL -> store.customModel = draft
             EditTarget.BASE_URL -> store.baseUrl = draft
             EditTarget.API_KEY -> store.apiKey = draft
-            EditTarget.SYSTEM_PROMPT -> store.systemPrompt = draft
             else -> return
         }
         saved()
@@ -143,24 +127,6 @@ fun ModelConfigScreen(onBack: () -> Unit) {
                 InlineTextEditor(draft, true, false, { draft = it }) { saveText() }
             }
 
-            SectionHeader(Icons.Filled.Lock, "权限与提示词")
-
-            ConfigRow(Icons.Filled.Lock, "工具权限", toolPermission) {
-                draft = toolPermission; editing = EditTarget.TOOL_PERMISSION
-            }
-            if (editing == EditTarget.TOOL_PERMISSION) {
-                SingleChoiceEditor(toolPermission, ToolPermissionOptions) {
-                    pickSingle(EditTarget.TOOL_PERMISSION, it)
-                }
-            }
-
-            ConfigRow(Icons.Filled.Build, "系统提示词", systemPrompt.ifEmpty { "未设置" }) {
-                draft = systemPrompt; editing = EditTarget.SYSTEM_PROMPT
-            }
-            if (editing == EditTarget.SYSTEM_PROMPT) {
-                InlineTextEditor(draft, false, true, { draft = it }) { saveText() }
-            }
-
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -197,30 +163,6 @@ private fun ConfigRow(icon: ImageVector, label: String, value: String, onClick: 
         }
         Icon(Icons.Filled.Settings, contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-    }
-}
-
-@Composable
-private fun SingleChoiceEditor(current: String, options: List<String>, onPick: (String) -> Unit) {
-    Column(Modifier.padding(horizontal = 54.dp, vertical = 2.dp)) {
-        options.forEach { opt ->
-            Row(
-                Modifier.fillMaxWidth().clickable { onPick(opt) }.padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(opt, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f))
-                if (opt == current) {
-                    Box(
-                        Modifier.size(22.dp).background(ModelConfigOrange, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White,
-                            modifier = Modifier.size(14.dp))
-                    }
-                }
-            }
-        }
     }
 }
 

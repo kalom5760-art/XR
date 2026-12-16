@@ -123,7 +123,10 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
     return listOf(
     SettingGroup("AI", listOf(
         SettingItem("model", "模型", Icons.Filled.Build, Blue, trailing = Trailing.Arrow,
-            action = Action.ModelConfig, options = emptyList())
+            action = Action.ModelConfig, options = emptyList()),
+        SettingItem("tool_permission", "工具权限", Icons.Filled.Lock, Green, action = Action.Single,
+            options = listOf("完全权限", "仅允许安全工具", "全部询问")),
+        SettingItem("system_prompt", "人设与系统提示词", Icons.Filled.AccountCircle, Purple, action = Action.Text)
     )),
     SettingGroup("能力", listOf(
         SettingItem("手机操控", "手机操控", Icons.Filled.Phone, Orange, Trailing.Arrow, Action.PhoneTools),
