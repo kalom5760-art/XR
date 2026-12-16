@@ -12,11 +12,12 @@ import org.json.JSONObject
 
 /** 对话状态：真实消息列表 + 持久化 + 调模型。 */
 class ChatViewModel(private val store: SettingsStore, private val tools: DeviceTools? = null) {
-    // 对话→工具调用链：本地能力无需模型即可执行
-    private var toolDispatcher: ToolDispatcher? = null
-    fun attachDispatcher(d: ToolDispatcher) { toolDispatcher = d }
+    // 对话→工具调用链：由 ToolPlan 逐步执行真实设备能力
     private var toolPlan: ToolPlan? = null
     fun attachPlan(p: ToolPlan) { toolPlan = p }
+
+    // 本机技能摘要，由 ChatScreen 从 SkillManager 加载后注入 system prompt
+    var skillsContext: String = ""
 
     data class UiMessage(
         val role: String,
@@ -108,8 +109,11 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
         scope?.launch(Dispatchers.Main) {
             val model = resolveModel(store)
 
-            // 联网搜索：按设置决定是否搜索并注入上下文
+            // 注入本机技能摘要 + 联网搜索上下文
             val effectiveSystem = StringBuilder(store.systemPrompt)
+            if (skillsContext.isNotBlank()) {
+                effectiveSystem.append("\n\n").append(skillsContext)
+            }
             if (shouldSearch(trimmed)) {
                 val ctx = webSearch.searchContext(trimmed)
                 if (ctx.isNotBlank()) effectiveSystem.append("\n\n").append(ctx)
@@ -137,6 +141,11 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
             persist()
             onDone()
         }
+    }
+
+    /** 显示定时闹钟提醒（到点由 MainActivity 传入）。 */
+    fun showReminder(text: String) {
+        messages.add(UiMessage("assistant", text))
     }
 
     fun clear() {

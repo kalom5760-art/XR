@@ -42,23 +42,33 @@ import com.xr.app.ui.theme.FontSizes
 import com.xr.app.ui.theme.XRTheme
 
 @Composable
-fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}) {
+fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}, reminderMessage: String? = null, sharedText: String? = null) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val store = remember { SettingsStore.get(context) }
     val deviceTools = remember { DeviceTools(context) }
     val vm = remember { ChatViewModel(store, deviceTools) }
     val scope = rememberCoroutineScope()
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(sharedText ?: "") }
     var modelLabel by remember { mutableStateOf(store.customModel.ifEmpty { "暂无模型" }) }
     val fontSize = (16 * FontSizes.scaleOf(store.fontScale)).sp
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
         vm.bind(scope)
-        vm.attachDispatcher(com.xr.app.data.ToolDispatcher(context))
         vm.attachPlan(com.xr.app.data.ToolPlan(context))
+        // 把本机技能摘要注入对话，让模型知道有哪些技能可用
+        val skillList = com.xr.app.data.SkillManager(context).list()
+        if (skillList.isNotEmpty()) {
+            vm.skillsContext = "【本机可用技能】\n" + skillList.joinToString("\n") {
+                "- ${it.name}：${it.description}" + if (it.hasScript) "（含可执行脚本）" else ""
+            }
+        }
         vm.load()
+        // 定时闹钟到点：把提醒消息作为一条系统消息显示出来
+        if (!reminderMessage.isNullOrBlank()) {
+            vm.showReminder("⏰ 定时提醒：$reminderMessage")
+        }
     }
 
     // 键盘收起检测：键盘从"显示"变"隐藏"时主动清除焦点，输入区恢复静止态

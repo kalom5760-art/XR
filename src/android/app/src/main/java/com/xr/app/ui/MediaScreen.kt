@@ -1,6 +1,11 @@
 package com.xr.app.ui
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,11 +19,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,16 +47,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.xr.app.data.MediaStore
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun mediaPermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= 33) {
+        arrayOf(
+            "android.permission.READ_MEDIA_IMAGES",
+            "android.permission.READ_MEDIA_VIDEO"
+        )
+    } else {
+        arrayOf("android.permission.READ_EXTERNAL_STORAGE")
+    }
+
+private fun hasMediaPermissions(context: Context): Boolean =
+    mediaPermissions().all { permission ->
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { MediaStore(context) }
+    var hasPermission by remember { mutableStateOf(hasMediaPermissions(context)) }
 
     var tab by remember { mutableStateOf(0) } // 0 = images, 1 = videos
     var images by remember { mutableStateOf<List<MediaStore.MediaItem>>(emptyList()) }
@@ -58,13 +81,31 @@ fun MediaScreen(onBack: () -> Unit) {
     var info by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<MediaStore.MediaItem?>(null) }
 
-    fun reload() {
+    fun reload(allowed: Boolean) {
+        if (!allowed) return
         images = store.listImages()
         videos = store.listVideos()
         info = store.getInfo()
     }
 
-    LaunchedEffect(Unit) { reload() }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grantResults ->
+        val granted = mediaPermissions().all { permission ->
+            grantResults[permission] == true
+        }
+        hasPermission = granted
+        if (granted) reload(true)
+    }
+
+    LaunchedEffect(Unit) {
+        if (hasMediaPermissions(context)) {
+            hasPermission = true
+            reload(true)
+        } else {
+            permissionLauncher.launch(mediaPermissions())
+        }
+    }
 
     val current = if (tab == 0) images else videos
     val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -75,11 +116,11 @@ fun MediaScreen(onBack: () -> Unit) {
                 title = { Text("图像与视频") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
-                    IconButton(onClick = { reload() }) {
+                    IconButton(onClick = { reload(hasPermission) }) {
                         Icon(Icons.Filled.Refresh, contentDescription = "刷新")
                     }
                 }
@@ -113,14 +154,34 @@ fun MediaScreen(onBack: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { reload() }) {
+            TextButton(onClick = { reload(hasPermission) }) {
                 Icon(Icons.Filled.Refresh, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
                 Text("刷新")
             }
             Spacer(Modifier.height(4.dp))
 
-            if (current.isEmpty()) {
+            if (!hasPermission) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.height(48.dp))
+                    Spacer(Modifier.height(8.dp))
+                    Text("需要存储权限", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "授予存储权限后可以查看系统图片和视频",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { permissionLauncher.launch(mediaPermissions()) }) {
+                        Text("授予权限")
+                    }
+                }
+            } else if (current.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,

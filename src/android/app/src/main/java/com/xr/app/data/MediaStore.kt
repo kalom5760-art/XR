@@ -68,6 +68,8 @@ class MediaStore(private val context: Context) {
                     )
                 }
             }
+        } catch (_: SecurityException) {
+            // 权限被拒绝：区别于“无文件”，UI 应在查询前申请存储/媒体权限。
         } catch (_: Exception) {
             // MediaStore may be unavailable on some devices; return whatever was collected.
         }

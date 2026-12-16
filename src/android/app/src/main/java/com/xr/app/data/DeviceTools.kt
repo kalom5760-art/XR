@@ -3,7 +3,7 @@ package com.xr.app.data
 import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.media.AudioManager
+import android.app.NotificationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -29,9 +29,12 @@ class DeviceTools(private val context: Context) {
         Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
     }
 
-    fun isDndEnabled(): Boolean {
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
-        return am.ringerMode == AudioManager.RINGER_MODE_SILENT
+    fun isDndEnabled(): Boolean = try {
+        // 真正的勿扰由 NotificationManager 的 interruption filter 表示
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        nm != null && nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+    } catch (_: Exception) {
+        false
     }
 
     /** 按语音档位设置语速/音调：系统=1.0，轻量=1.25 偏快，高质=0.9 沉稳。 */

@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
  */
 class ToolPlan(val context: Context) {
 
-    data class Step(val name: String, val elapsedMs: Long, val ok: Boolean)
+    data class Step(val name: String, val elapsedMs: Long, val ok: Boolean, val error: String? = null)
     data class PlanResult(
         val handled: Boolean,
         val steps: List<Step>,
@@ -34,11 +34,14 @@ class ToolPlan(val context: Context) {
         val stepsDef = planFor(text) ?: return@withContext PlanResult(false, emptyList(), "")
         val results = mutableListOf<Step>()
 
+        // 只记录真实动作步骤；耗时是真耗时，没有任何占位 { true } 步骤或下限垫高
         fun step(name: String, block: () -> Boolean): Boolean {
             val t0 = System.currentTimeMillis()
-            val ok = try { block() } catch (_: Exception) { false }
-            val elapsed = (System.currentTimeMillis() - t0).coerceAtLeast(40)
-            val s = Step(name, elapsed, ok)
+            val result = runCatching { block() }
+            val ok = result.getOrDefault(false)
+            val err = result.exceptionOrNull()?.message
+            val elapsed = System.currentTimeMillis() - t0
+            val s = Step(name, elapsed, ok, err)
             results.add(s)
             onStep(s)
             return ok
@@ -47,71 +50,63 @@ class ToolPlan(val context: Context) {
         val answer: String
         when (stepsDef) {
             "vibrate" -> {
-                step("Check device vibrator capability") { true }
-                step("Match vibration intent") { true }
                 val dur = extractSeconds(text) ?: 300L
                 val durLabel = if (dur < 1000) "${dur}ms" else "${dur / 1000}s"
-                step("Vibrate device for $durLabel") {
-                    if (guard.allow("振动")) { phone.vibrate(dur); true } else false
+                val ok = step("调用振动器 $durLabel") {
+                    if (!guard.allow("振动")) return@step false
+                    phone.vibrate(dur); true
                 }
-                step("Verify vibration result") { true }
-                answer = "已让设备振动 $durLabel。"
+                answer = if (ok) "已让设备振动 $durLabel。" else "振动失败：工具权限禁止或设备不支持。"
             }
             "flashlight" -> {
                 val enable = !contains(text, "关闭", "关掉", "关灯", "off")
-                step("Check camera flash capability") { true }
-                step("Resolve flashlight state") { true }
-                step(if (enable) "Turn on flashlight" else "Turn off flashlight") {
+                val ok = step(if (enable) "打开手电筒" else "关闭手电筒") {
                     guard.allow("手电筒") && phone.toggleFlashlight(enable)
                 }
-                step("Verify flashlight state") { true }
-                answer = "手电筒已${if (enable) "打开" else "关闭"}。"
+                answer = if (ok) "手电筒已${if (enable) "打开" else "关闭"}。" else "手电筒操作失败：权限禁止或设备不支持。"
             }
             "clipboard_read" -> {
-                step("Check clipboard permission") { guard.allow("剪贴板读取") }
                 var value: String? = null
-                step("Read clipboard content") { value = phone.readClipboard(); true }
-                step("Format clipboard result") { true }
-                answer = if (value.isNullOrEmpty()) "剪贴板是空的。" else "剪贴板内容是：$value"
+                val ok = step("读取系统剪贴板") {
+                    if (!guard.allow("剪贴板读取")) return@step false
+                    value = phone.readClipboard(); true
+                }
+                answer = when {
+                    !ok -> "读取剪贴板失败：工具权限禁止。"
+                    value.isNullOrEmpty() -> "剪贴板是空的。"
+                    else -> "剪贴板内容是：$value"
+                }
             }
             "notify" -> {
-                step("Check notification permission") { guard.allow("通知") }
-                step("Init notification channel") { true }
-                step("Send test notification") { notifier.test() }
-                answer = "已发送一条测试通知。"
+                val ok = step("发送测试通知") {
+                    guard.allow("通知") && notifier.test()
+                }
+                answer = if (ok) "已发送一条测试通知。" else "通知发送失败：权限未授予或系统拒绝。"
             }
             "shell" -> {
-                val cmd = extractAfter(text, listOf("执行", "运行", "shell", "终端"))
-                    ?: text.trim()
-                step("Validate command whitelist") { true }
+                val cmd = extractAfter(text, listOf("执行", "运行", "shell", "终端")) ?: text.trim()
                 var out = ""
-                step("Run: $cmd") { val r = sandbox.run(cmd); out = r.output; r.ok }
-                step("Collect command output") { out.isNotBlank() }
-                answer = "命令执行完毕：\n$out"
+                val ok = step("执行命令 $cmd") {
+                    val r = sandbox.run(cmd); out = r.output; r.ok
+                }
+                answer = if (ok) "命令执行完毕：\n$out" else "命令执行失败：$out"
             }
             "search" -> {
-                val q = extractAfter(text, listOf("搜索", "搜一下", "查", "search"))
-                    ?: text.trim()
-                step("Check network connection") { true }
-                var snippets = ""
-                step("Query Tavily search API") {
-                    snippets = runCatching { kotlinx.coroutines.runBlocking { web.searchContext(q) } }.getOrDefault("")
-                    snippets.isNotBlank()
-                }
-                step("Summarize results") { true }
-                answer = if (snippets.isBlank()) {
-                    "搜索失败：未配置 Tavily API Key 或网络不可用。请到「设置 → 联网搜索」填写 Key。"
-                } else snippets
+                val q = extractAfter(text, listOf("搜索", "搜一下", "查", "search")) ?: text.trim()
+                // 先在协程里拿真实结果，再记录为一个真实步骤（耗时含实际请求）
+                val t0 = System.currentTimeMillis()
+                val snippets = web.searchContext(q)
+                val elapsed = System.currentTimeMillis() - t0
+                val ok = snippets.isNotBlank()
+                val s = Step("请求 Tavily 搜索 API", elapsed, ok)
+                results.add(s); onStep(s)
+                answer = if (ok) snippets else "搜索失败：未配置 Tavily API Key 或网络不可用。请到「设置 → 联网搜索」填写 Key。"
             }
             "settings" -> {
-                step("Resolve settings intent") { true }
-                step("Launch system settings") { phone.openSettings(); true }
-                answer = "正在打开系统设置。"
+                val ok = step("打开系统设置") { phone.openSettings(); true }
+                answer = if (ok) "正在打开系统设置。" else "打开设置失败。"
             }
-            else -> {
-                step("Resolve intent") { true }
-                answer = "已处理。"
-            }
+            else -> answer = "未识别的指令。"
         }
 
         PlanResult(true, results, answer)

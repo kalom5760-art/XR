@@ -94,13 +94,17 @@ fun PhoneToolsScreen(onBack: () -> Unit) {
                     title = "手电筒开关",
                     subtitle = if (flashlightOn) "当前：已开启（点击关闭）" else "当前：已关闭（点击打开）",
                     onClick = {
-                        val target = !flashlightOn
-                        val ok = tools.toggleFlashlight(target)
-                        if (ok) flashlightOn = target
-                        feedback(
-                            if (ok) "手电筒已${if (target) "打开" else "关闭"}"
-                            else "手电筒切换失败：无相机或不支持闪光灯"
-                        )
+                        if (!guard.allow("手电筒")) {
+                            feedback("手电筒被工具权限禁止：请到设置里调整「工具权限」")
+                        } else {
+                            val target = !flashlightOn
+                            val ok = tools.toggleFlashlight(target)
+                            if (ok) flashlightOn = target
+                            feedback(
+                                if (ok) "手电筒已${if (target) "打开" else "关闭"}"
+                                else "手电筒切换失败：无相机或不支持闪光灯"
+                            )
+                        }
                     }
                 )
                 Spacer(Modifier.height(12.dp))
@@ -112,8 +116,12 @@ fun PhoneToolsScreen(onBack: () -> Unit) {
                     title = "振动一下",
                     subtitle = "让设备振动 300 毫秒",
                     onClick = {
-                        tools.vibrate(300L)
-                        feedback("已振动 300ms")
+                        if (!guard.allow("振动")) {
+                            feedback("振动被工具权限禁止：请到设置里调整「工具权限」")
+                        } else {
+                            tools.vibrate(300L)
+                            feedback("已振动 300ms")
+                        }
                     }
                 )
                 Spacer(Modifier.height(12.dp))

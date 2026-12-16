@@ -190,7 +190,7 @@ class TriggerManager(context: Context) {
         }
     }
 
-    private companion object {
+    companion object {
         const val PREFS_NAME = "xr_triggers"
         const val KEY_TRIGGERS = "triggers"
         const val EXTRA_MESSAGE = "xr_trigger_message"

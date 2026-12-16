@@ -1,6 +1,7 @@
 package com.xr.app
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -64,12 +65,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { XRApp() }
+        // 定时闹钟到点会拉起 App 并带提醒消息，读取后交给对话页显示
+        val reminder = intent?.getStringExtra(com.xr.app.data.TriggerManager.EXTRA_MESSAGE)
+        // 系统分享面板分享来的文本/链接
+        val shared = if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            intent.getStringExtra(Intent.EXTRA_TEXT)
+        } else null
+        setContent { XRApp(initialReminder = reminder, sharedText = shared) }
     }
 }
 
 @Composable
-fun XRApp() {
+fun XRApp(initialReminder: String? = null, sharedText: String? = null) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
     var themeRev by remember { mutableStateOf(0) }
@@ -107,7 +114,9 @@ fun XRApp() {
             composable("chat") {
                 ChatScreen(
                     onSettings = { navController.navigate(route = "settings") },
-                    onBack = exitApp
+                    onBack = exitApp,
+                    reminderMessage = initialReminder,
+                    sharedText = sharedText
                 )
             }
             composable("settings") {
