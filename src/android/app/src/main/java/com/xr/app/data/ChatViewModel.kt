@@ -31,7 +31,7 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
     var isThinking = false
 
     private val modelClient = ModelClient()
-    private val webSearch = WebSearch()
+    private val webSearch = WebSearch(store)
     private var scope: CoroutineScope? = null
 
     fun bind(scope: CoroutineScope) { this.scope = scope }

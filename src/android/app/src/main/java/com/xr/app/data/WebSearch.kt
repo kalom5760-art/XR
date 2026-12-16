@@ -2,172 +2,98 @@ package com.xr.app.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
- * 联网搜索：给对话注入搜索结果。
- * 优先使用 DuckDuckGo Instant Answer API（无需 key），结果为空时回退抓取 Bing 搜索页 HTML。
- * 仅依赖项目已有的 okhttp3、org.json、kotlinx.coroutines。
+ * 联网搜索：基于 Tavily Search API（真正的搜索服务，返回结构化 title/url/content）。
+ *
+ * API Key 由用户在「设置 → 联网搜索」里配置，存 SettingsStore。
+ * 未配置 key 时明确返回错误，不降级到爬网页 HTML（那是不可靠的假搜索）。
+ *
+ * 接口（已实测确认）：
+ *   POST https://api.tavily.com/search
+ *   Body {"api_key":..,"query":..,"search_depth":"basic","max_results":5}
+ *   响应 {"results":[{"title":..,"url":..,"content":..}],"answer":..}
  */
-class WebSearch {
+class WebSearch(private val store: SettingsStore) {
 
-    data class Result(
-        val ok: Boolean,
-        val snippets: String = "",
-        val error: String? = null
-    )
+    data class Item(val title: String, val url: String, val content: String)
+    data class Result(val ok: Boolean, val items: List<Item> = emptyList(), val answer: String = "", val error: String? = null)
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    /**
-     * 执行搜索。全程运行在 Dispatchers.IO，任何异常都被捕获，不会向外抛出。
-     */
     suspend fun search(query: String): Result = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext Result(false, error = "搜索词为空")
 
-        val encoded = try {
-            URLEncoder.encode(q, "UTF-8")
-        } catch (e: Exception) {
-            return@withContext Result(false, error = "参数编码失败：${e.message ?: e.javaClass.simpleName}")
+        val key = store.searchApiKey.trim()
+        if (key.isEmpty()) {
+            return@withContext Result(false, error = "未配置搜索 API Key，请到「设置 → 联网搜索」填写 Tavily API Key")
         }
 
-        // 1) DuckDuckGo Instant Answer API（无需 key）
         try {
-            val url = "https://api.duckduckgo.com/?q=$encoded&format=json&no_html=1"
+            val json = JSONObject()
+                .put("api_key", key)
+                .put("query", q)
+                .put("search_depth", "basic")
+                .put("max_results", 5)
+                .put("include_answer", true)
+            val body = json.toString().toRequestBody("application/json".toMediaType())
             val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "application/json")
+                .url("https://api.tavily.com/search")
+                .post(body)
+                .header("User-Agent", "XR-App/1.0")
                 .build()
+
             client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val body = resp.body?.string().orEmpty()
-                    val snippets = parseDuckDuckGo(body)
-                    if (snippets.isNotBlank()) {
-                        return@withContext Result(true, snippets = snippets)
+                val text = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    val msg = runCatching {
+                        JSONObject(text).optString("message").ifBlank { "HTTP ${resp.code}" }
+                    }.getOrDefault("HTTP ${resp.code}")
+                    return@withContext Result(false, error = "搜索失败：$msg")
+                }
+                val root = JSONObject(text)
+                val items = mutableListOf<Item>()
+                root.optJSONArray("results")?.let { arr: JSONArray ->
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        items.add(Item(
+                            o.optString("title"),
+                            o.optString("url"),
+                            o.optString("content")
+                        ))
                     }
                 }
+                val answer = root.optString("answer")
+                if (items.isEmpty() && answer.isBlank()) {
+                    return@withContext Result(false, error = "未找到相关结果")
+                }
+                Result(true, items, answer)
             }
         } catch (e: Exception) {
-            // 失败则继续走 Bing fallback
-        }
-
-        // 2) Bing 搜索页 HTML 兜底
-        try {
-            val url = "https://www.bing.com/search?q=$encoded"
-            val req = Request.Builder()
-                .url(url)
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "text/html")
-                .build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    return@withContext Result(false, error = "搜索失败：HTTP ${resp.code}")
-                }
-                val body = resp.body?.string().orEmpty()
-                val snippets = parseBing(body)
-                if (snippets.isNotBlank()) {
-                    return@withContext Result(true, snippets = snippets)
-                }
-                return@withContext Result(false, error = "未找到相关结果")
-            }
-        } catch (e: Exception) {
-            return@withContext Result(false, error = "网络错误：${e.message ?: e.javaClass.simpleName}")
+            Result(false, error = "网络错误：${e.message ?: e.javaClass.simpleName}")
         }
     }
 
-    /**
-     * 返回适合注入模型 prompt 的文本；失败返回空字符串。
-     */
+    /** 拼成注入模型的结构化上下文：标题 + 链接 + 摘要。 */
     suspend fun searchContext(query: String): String {
         val r = search(query)
-        return if (r.ok && r.snippets.isNotBlank()) {
-            "【联网搜索结果】\n${r.snippets}"
-        } else {
-            ""
+        if (!r.ok) return ""
+        val sb = StringBuilder("【联网搜索结果】\n")
+        if (r.answer.isNotBlank()) sb.append("摘要：${r.answer}\n")
+        r.items.forEachIndexed { i, it ->
+            sb.append("${i + 1}. ${it.title}\n   ${it.url}\n   ${it.content.take(400)}\n")
         }
-    }
-
-    private fun parseDuckDuckGo(json: String): String {
-        if (json.isBlank()) return ""
-        val parts = mutableListOf<String>()
-        try {
-            val root = JSONObject(json)
-            val abstractText = root.optString("AbstractText").trim()
-            if (abstractText.isNotBlank()) parts.add(abstractText)
-
-            val topics = root.optJSONArray("RelatedTopics")
-            if (topics != null) {
-                for (i in 0 until topics.length()) {
-                    if (parts.size >= MAX_SNIPPETS) break
-                    val item = topics.optJSONObject(i) ?: continue
-                    val text = item.optString("Text").trim()
-                    if (text.isNotBlank()) {
-                        parts.add(text)
-                    } else {
-                        // 有些条目是分组，里面还有 Topics 子数组
-                        val sub = item.optJSONArray("Topics")
-                        if (sub != null) {
-                            for (j in 0 until sub.length()) {
-                                if (parts.size >= MAX_SNIPPETS) break
-                                val s = sub.optJSONObject(j)?.optString("Text")?.trim().orEmpty()
-                                if (s.isNotBlank()) parts.add(s)
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            return ""
-        }
-        return parts.take(MAX_SNIPPETS).joinToString("\n") { "- $it" }
-    }
-
-    private fun parseBing(html: String): String {
-        if (html.isBlank()) return ""
-        val parts = mutableListOf<String>()
-        val pRegex = Regex("<p(?=[\\s>])[^>]*>([\\s\\S]*?)</p>", RegexOption.IGNORE_CASE)
-        val h2Regex = Regex("<h2(?=[\\s>])[^>]*>([\\s\\S]*?)</h2>", RegexOption.IGNORE_CASE)
-
-        fun collect(regex: Regex) {
-            for (m in regex.findAll(html)) {
-                if (parts.size >= MAX_SNIPPETS) break
-                val text = stripTags(m.groupValues[1])
-                if (text.length >= 12) parts.add(text)
-            }
-        }
-
-        collect(pRegex)
-        if (parts.isEmpty()) collect(h2Regex)
-        return parts.take(MAX_SNIPPETS).joinToString("\n") { "- $it" }
-    }
-
-    private fun stripTags(raw: String): String {
-        return raw
-            .replace(Regex("<[^>]+>"), " ")
-            .replace("&nbsp;", " ")
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-    }
-
-    companion object {
-        private const val USER_AGENT = "Mozilla/5.0 (Android; XR-App) WebSearch/1.0"
-        private const val MAX_SNIPPETS = 5
-
-        /** 无需额外配置（API 无 key）。 */
-        fun isConfigured(): Boolean = true
+        return sb.toString()
     }
 }

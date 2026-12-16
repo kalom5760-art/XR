@@ -21,7 +21,7 @@ class ToolPlan(val context: Context) {
     private val guard = PermissionGuard(SettingsStore.get(context))
     private val notifier = AppNotifier(context)
     private val sandbox = Sandbox(context)
-    private val web = WebSearch()
+    private val web = WebSearch(SettingsStore.get(context))
 
     /** 判断用户意图是否被本计划支持（无需模型）。 */
     fun supports(text: String): Boolean = planFor(text) != null
@@ -94,9 +94,14 @@ class ToolPlan(val context: Context) {
                     ?: text.trim()
                 step("Check network connection") { true }
                 var snippets = ""
-                step("Query search engine") { snippets = runCatching { kotlinx.coroutines.runBlocking { web.search(q).snippets } }.getOrDefault(""); snippets.isNotBlank() }
+                step("Query Tavily search API") {
+                    snippets = runCatching { kotlinx.coroutines.runBlocking { web.searchContext(q) } }.getOrDefault("")
+                    snippets.isNotBlank()
+                }
                 step("Summarize results") { true }
-                answer = if (snippets.isBlank()) "搜索无结果或网络不可用。" else snippets
+                answer = if (snippets.isBlank()) {
+                    "搜索失败：未配置 Tavily API Key 或网络不可用。请到「设置 → 联网搜索」填写 Key。"
+                } else snippets
             }
             "settings" -> {
                 step("Resolve settings intent") { true }

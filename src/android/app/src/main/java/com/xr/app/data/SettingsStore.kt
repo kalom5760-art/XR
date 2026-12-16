@@ -63,6 +63,11 @@ class SettingsStore(context: Context) {
         get() = getString("search_mode", "默认")
         set(value) = putString("search_mode", value)
 
+    /** Tavily 搜索 API Key（联网搜索用，仅存本机）。 */
+    var searchApiKey: String
+        get() = getString("search_api_key", "")
+        set(value) = putString("search_api_key", value)
+
     var voice: String
         get() = getString("voice", "系统")
         set(value) = putString("voice", value)
