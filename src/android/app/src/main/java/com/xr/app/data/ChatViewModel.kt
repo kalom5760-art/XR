@@ -91,6 +91,14 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
             return
         }
 
+        // 没配置模型标识时不发请求，明确提示用户
+        if (store.customModel.isBlank()) {
+            messages.add(UiMessage("assistant", "请先到「设置 → 模型」填写模型标识。", isError = true))
+            persist()
+            onDone()
+            return
+        }
+
         val historySnapshot = messages.filter { !it.isError && it.text.isNotBlank() }
             .map { ModelClient.Message(it.role, it.text) }
 
@@ -165,6 +173,5 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
     private fun resolveBaseUrl(store: SettingsStore, model: String): String =
         store.baseUrl.ifBlank { "https://api.openai.com/v1" }
 
-    private fun resolveModel(store: SettingsStore): String =
-        store.customModel.ifBlank { "gpt-4o-mini" }
+    private fun resolveModel(store: SettingsStore): String = store.customModel.trim()
 }

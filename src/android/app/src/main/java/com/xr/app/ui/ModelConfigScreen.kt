@@ -106,7 +106,7 @@ fun ModelConfigScreen(onBack: () -> Unit) {
         ) {
             SectionHeader(Icons.Filled.Build, "模型")
 
-            ConfigRow(Icons.Filled.Settings, "模型标识", customModel) {
+            ConfigRow(Icons.Filled.Settings, "模型标识", customModel.ifEmpty { "暂无模型" }) {
                 draft = customModel; editing = EditTarget.CUSTOM_MODEL
             }
             if (editing == EditTarget.CUSTOM_MODEL) {

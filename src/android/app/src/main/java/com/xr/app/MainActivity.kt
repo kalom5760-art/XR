@@ -23,9 +23,13 @@ import androidx.navigation.compose.rememberNavController
 import com.xr.app.data.SettingsStore
 import com.xr.app.ui.AboutScreen
 import com.xr.app.ui.ChatScreen
+import com.xr.app.ui.DiagnosticsScreen
+import com.xr.app.ui.EngineScreen
+import com.xr.app.ui.HelpCommunityScreen
 import com.xr.app.ui.MediaScreen
 import com.xr.app.ui.ModelConfigScreen
 import com.xr.app.ui.PhoneToolsScreen
+import com.xr.app.ui.PrivacyScreen
 import com.xr.app.ui.SandboxScreen
 import com.xr.app.ui.SearchTestScreen
 import com.xr.app.ui.SettingsScreen
@@ -117,7 +121,11 @@ fun XRApp() {
                     onMedia = { navController.navigate(route = "media") },
                     onTriggers = { navController.navigate(route = "triggers") },
                     onSandbox = { navController.navigate(route = "sandbox") },
-                    onModelConfig = { navController.navigate(route = "modelconfig") }
+                    onModelConfig = { navController.navigate(route = "modelconfig") },
+                    onEngine = { navController.navigate(route = "engine") },
+                    onDiagnostics = { navController.navigate(route = "diagnostics") },
+                    onHelpCommunity = { navController.navigate(route = "helpcommunity") },
+                    onPrivacy = { navController.navigate(route = "privacy") }
                 )
             }
             composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
@@ -128,6 +136,15 @@ fun XRApp() {
             composable("triggers") { TriggersScreen(onBack = { navController.popBackStack() }) }
             composable("sandbox") { SandboxScreen(onBack = { navController.popBackStack() }) }
             composable("modelconfig") { ModelConfigScreen(onBack = { navController.popBackStack() }) }
+            composable("engine") {
+                EngineScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSandbox = { navController.navigate(route = "sandbox") }
+                )
+            }
+            composable("diagnostics") { DiagnosticsScreen(onBack = { navController.popBackStack() }) }
+            composable("helpcommunity") { HelpCommunityScreen(onBack = { navController.popBackStack() }) }
+            composable("privacy") { PrivacyScreen(onBack = { navController.popBackStack() }) }
         }
     }
 }

@@ -76,7 +76,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.theme.XRTheme
 
 private enum class Trailing { Arrow, Switch, None }
-private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox, ModelConfig }
+private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox, ModelConfig, Engine, Diagnostics, HelpCommunity, Privacy }
 
 private data class SettingItem(
     val key: String,
@@ -161,22 +161,15 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
             options = listOf("自动", "省电", "性能")),
         SettingItem("后台运行", "后台运行", Icons.Filled.Refresh, Teal, Trailing.Switch, Action.SwitchToggle),
         SettingItem("system_permission", "系统权限", Icons.Filled.Lock, Amber, action = Action.SystemPermission),
-        SettingItem("privacy", "隐私与分享", Icons.Filled.Share, Gray, action = Action.Info,
-            infoLines = listOf("数据仅存本机", "不上传对话内容", "API Key 仅保存在本地"))
+        SettingItem("privacy", "隐私与分享", Icons.Filled.Share, Gray, action = Action.Privacy)
     )),
     SettingGroup("引擎", listOf(
-        SettingItem("local_engine", "本机引擎", Icons.Filled.Send, Teal, action = Action.Info,
-            infoLines = listOf("状态：运行中", "版本：XR ${com.xr.app.BuildConfig.VERSION_NAME}", "架构：Compose / Android")),
-        SettingItem("engine_params", "引擎参数", Icons.Filled.Build, Blue, action = Action.Info,
-            infoLines = listOf("目标 API：34", "最低 API：26", "存储：SharedPreferences"))
+        SettingItem("local_engine", "本机引擎", Icons.Filled.Send, Teal, action = Action.Engine,
+            options = emptyList())
     )),
     SettingGroup("帮助与关于", listOf(
-        SettingItem("help", "使用帮助", Icons.Filled.Info, Green, action = Action.Info,
-            infoLines = listOf("向 XR 输入问题即可开始对话", "在设置中配置模型与 API Key", "记忆管理可清空会话记忆")),
-        SettingItem("community", "社区", Icons.Filled.Person, Purple, action = Action.Info,
-            infoLines = listOf("Issues：github.com/OpenMinis/OpenMinis/issues", "本项目为 XR 独立实现")),
-        SettingItem("diagnostics", "诊断", Icons.Filled.CheckCircle, Pink, action = Action.Info,
-            infoLines = listOf("应用：运行正常", "网络：${dev.network}", "勿扰模式：${dev.dnd}", "存储：${context.filesDir.absolutePath}")),
+        SettingItem("help", "使用帮助与社区", Icons.Filled.Info, Green, action = Action.HelpCommunity),
+        SettingItem("diagnostics", "诊断", Icons.Filled.CheckCircle, Pink, action = Action.Diagnostics),
         SettingItem("about", "关于 XR", Icons.Filled.Info, Orange, action = Action.About)
     ))
     )
@@ -193,7 +186,11 @@ fun SettingsScreen(
     onMedia: () -> Unit = {},
     onTriggers: () -> Unit = {},
     onSandbox: () -> Unit = {},
-    onModelConfig: () -> Unit = {}
+    onModelConfig: () -> Unit = {},
+    onEngine: () -> Unit = {},
+    onDiagnostics: () -> Unit = {},
+    onHelpCommunity: () -> Unit = {},
+    onPrivacy: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
@@ -305,6 +302,10 @@ fun SettingsScreen(
                                         Action.Triggers -> onTriggers()
                                         Action.Sandbox -> onSandbox()
                                         Action.ModelConfig -> onModelConfig()
+                                        Action.Engine -> onEngine()
+                                        Action.Diagnostics -> onDiagnostics()
+                                        Action.HelpCommunity -> onHelpCommunity()
+                                        Action.Privacy -> onPrivacy()
                                         Action.SystemPermission -> openAppDetails(context)
                                         Action.Notification -> openNotificationSettings(context)
                                         Action.TestNotification -> {
@@ -329,7 +330,7 @@ fun SettingsScreen(
 }
 
 private fun readValue(store: SettingsStore, item: SettingItem, rev: Int): String? = when (item.key) {
-    "model" -> store.customModel
+    "model" -> store.customModel.ifEmpty { "暂无模型" }
     "tool_permission" -> store.toolPermission
     "system_prompt" -> if (store.systemPrompt.isBlank()) "未设置" else "已设置"
     "api_key" -> if (store.apiKey.isBlank()) "未设置" else "已配置"

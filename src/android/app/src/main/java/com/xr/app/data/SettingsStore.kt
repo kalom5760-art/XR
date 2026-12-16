@@ -43,7 +43,7 @@ class SettingsStore(context: Context) {
         set(value) = putString("base_url", value)
 
     var customModel: String
-        get() = getString("custom_model", "gpt-4o-mini")
+        get() = getString("custom_model", "")
         set(value) = putString("custom_model", value)
 
     /** GitHub 访问令牌：用于读取私有仓库的 Release（检查更新）。仅存本机。 */

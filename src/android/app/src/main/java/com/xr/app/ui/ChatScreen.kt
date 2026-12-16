@@ -50,7 +50,7 @@ fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}) {
     val vm = remember { ChatViewModel(store, deviceTools) }
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
-    var modelLabel by remember { mutableStateOf(store.customModel) }
+    var modelLabel by remember { mutableStateOf(store.customModel.ifEmpty { "暂无模型" }) }
     val fontSize = (16 * FontSizes.scaleOf(store.fontScale)).sp
     val listState = rememberLazyListState()
 
@@ -81,7 +81,7 @@ fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}) {
         onDispose { owner?.lifecycle?.removeObserver(observer); deviceTools.shutdown() }
     }
 
-    fun refreshModel() { modelLabel = store.customModel }
+    fun refreshModel() { modelLabel = store.customModel.ifEmpty { "暂无模型" } }
 
     // 标题与副标题跟随用户填写的模型标识与接口
     val subtitle = runCatching {
