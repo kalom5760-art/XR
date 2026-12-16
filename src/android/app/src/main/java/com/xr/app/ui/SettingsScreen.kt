@@ -144,13 +144,9 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
             options = listOf("跟随系统", "浅色", "深色")),
         SettingItem("font_scale", "对话字号", Icons.Filled.Edit, Orange, action = Action.Single,
             options = listOf("小", "标准", "大", "特大")),
-        SettingItem("动效与过渡", "动效与过渡", Icons.Filled.Refresh, Purple, Trailing.Switch, Action.SwitchToggle),
-        SettingItem("advanced", "高级", Icons.Filled.Build, Gray, action = Action.Info,
-            infoLines = listOf("动画时长：标准", "圆角：系统默认", "高对比度：关闭"))
+        SettingItem("动效与过渡", "动效与过渡", Icons.Filled.Refresh, Purple, Trailing.Switch, Action.SwitchToggle)
     )),
     SettingGroup("通用", listOf(
-        SettingItem("ui", "界面", Icons.Filled.Home, Teal, action = Action.Info,
-            infoLines = listOf("布局：标准", "底部输入栏：固定")),
         SettingItem("language", "语言", Icons.Filled.Email, Blue, action = Action.Single,
             options = listOf("跟随系统", "简体中文", "English")),
         SettingItem("notification", "通知", Icons.Filled.Notifications, Pink, Trailing.Switch, Action.Notification),

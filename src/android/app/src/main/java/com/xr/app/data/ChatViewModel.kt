@@ -129,7 +129,7 @@ class ChatViewModel(private val store: SettingsStore, private val tools: DeviceT
             if (result.ok) {
                 messages.add(UiMessage("assistant", result.text))
                 // 语音朗读：设置里语音非"关闭"时朗读回复
-                if (store.voice != "关闭") tools?.speak(result.text)
+                if (store.voice != "关闭") tools?.speak(result.text, store.voice)
             } else {
                 messages.add(UiMessage("assistant", result.error ?: "出错了", isError = true))
             }

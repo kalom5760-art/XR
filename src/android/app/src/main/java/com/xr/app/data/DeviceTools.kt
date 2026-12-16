@@ -34,15 +34,26 @@ class DeviceTools(private val context: Context) {
         return am.ringerMode == AudioManager.RINGER_MODE_SILENT
     }
 
-    fun speak(text: String) {
+    /** 按语音档位设置语速/音调：系统=1.0，轻量=1.25 偏快，高质=0.9 沉稳。 */
+    private fun applyVoiceProfile(profile: String) {
+        when (profile) {
+            "轻量" -> { tts?.setSpeechRate(1.25f); tts?.setPitch(1.05f) }
+            "高质" -> { tts?.setSpeechRate(0.9f); tts?.setPitch(0.95f) }
+            else -> { tts?.setSpeechRate(1.0f); tts?.setPitch(1.0f) }
+        }
+    }
+
+    fun speak(text: String, profile: String = "系统") {
         if (tts == null) {
             tts = TextToSpeech(context.applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
                     tts?.setLanguage(Locale.CHINESE)
+                    applyVoiceProfile(profile)
                     tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "xr_tts")
                 }
             }
         } else {
+            applyVoiceProfile(profile)
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "xr_tts")
         }
     }
