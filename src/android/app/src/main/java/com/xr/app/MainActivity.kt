@@ -9,8 +9,12 @@ import android.os.Bundle
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,14 +106,23 @@ fun XRApp(initialReminder: String? = null, sharedText: String? = null) {
     XRTheme(darkTheme = darkTheme, motionEnabled = store.switchOn("动效与过渡", true)) {
         val navController = rememberNavController()
         val exitApp = { (context as? android.app.Activity)?.finish(); Unit }
-        // 跳转不用淡入淡出：显式关闭所有过渡动画，直接切换
+        // 页面跳转：横向滑动推进（非淡入淡出）。前进新页从右入、旧页左出；返回反向。
+        val slideSpec: FiniteAnimationSpec<IntOffset> = tween(280)
         NavHost(
             navController = navController,
             startDestination = "chat",
-            enterTransition = { EnterTransition.None },
-            exitTransition = { ExitTransition.None },
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { ExitTransition.None }
+            enterTransition = {
+                slideInHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
+            },
+            exitTransition = {
+                slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> -fullWidth / 3 }
+            },
+            popEnterTransition = {
+                slideInHorizontally(animationSpec = slideSpec) { fullWidth -> -fullWidth / 3 }
+            },
+            popExitTransition = {
+                slideOutHorizontally(animationSpec = slideSpec) { fullWidth -> fullWidth }
+            }
         ) {
             composable("chat") {
                 ChatScreen(
