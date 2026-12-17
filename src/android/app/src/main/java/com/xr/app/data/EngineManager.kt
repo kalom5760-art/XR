@@ -113,9 +113,21 @@ class EngineManager(private val context: Context) {
             )
             binDir.mkdirs()
             soFiles.forEach { name ->
-                context.assets.open("engine/$name").use { input ->
-                    File(binDir, name).writeBytes(input.readBytes())
+                val f = File(binDir, name)
+                if (!f.exists() || f.length() < 1000L) {
+                    context.assets.open("engine/$name").use { input ->
+                        f.writeBytes(input.readBytes())
+                    }
                 }
+                // 关键：proroot.so 要当可执行文件启动，必须有执行位。
+                // writeBytes 不会设置执行位，已安装的用户也要在这里补上。
+                f.setExecutable(true, false)
+                f.setReadable(true, false)
+            }
+            // 验证执行位真的设上了
+            val launcher = File(binDir, "libproroot.so")
+            if (!launcher.canExecute()) {
+                return false to "引擎二进制无执行权限，请卸载重装"
             }
         } catch (e: Exception) {
             return false to "引擎二进制提取失败：${e.message}"
@@ -217,6 +229,57 @@ class EngineManager(private val context: Context) {
     private fun extractTarFromFile(tarFile: File, dest: File): Int =
         TarExtractor.extract(tarFile, dest)
 
+    /**
+     * 流式执行：每读到一行就回调 onLine，命令结束后回调 onDone(exitCode)。
+     * 用于终端实时输出（长命令如 npm install 能看到进度）。
+     */
+    fun runStream(
+        command: String,
+        onLine: (String) -> Unit,
+        onDone: (Boolean) -> Unit
+    ) {
+        if (!isInstalled() || !isRootfsReady()) {
+            onLine("引擎未安装或就绪"); onDone(false); return
+        }
+        if (!isArm64()) {
+            onLine("容器执行仅支持 arm64-v8a"); onDone(false); return
+        }
+        try {
+            val launcher = File(binDir, "libproroot.so")
+            if (!launcher.canExecute()) {
+                listOf("libproroot.so", "libproroot-runtime.so", "libproroot-linker.so",
+                    "libproroot-bridge.so", "libproroot-stub-loader.so").forEach {
+                    File(binDir, it).setExecutable(true, false)
+                }
+                if (!launcher.canExecute()) {
+                    onLine("引擎二进制无执行权限，请卸载重装"); onDone(false); return
+                }
+            }
+            val cmds = listOf(
+                launcher.absolutePath, "-r", rootfsDir.absolutePath,
+                "-0", "--link2symlink", "-w", "/", "/bin/sh", "-c", command
+            )
+            val builder = ProcessBuilder(cmds)
+            builder.directory(rootfsDir)
+            builder.redirectErrorStream(true)
+            builder.environment()["PROROOT_TMP_DIR"] = engineDir.absolutePath
+            builder.environment()["HOME"] = "/root"
+            builder.environment()["PATH"] =
+                "/usr/local/lib/node/bin:/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
+            builder.environment()["TMPDIR"] = "/tmp"
+            val p = builder.start()
+            // 逐行读取，实时回调
+            p.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.forEach { onLine(it) }
+            }
+            p.waitFor()
+            onDone(p.exitValue() == 0)
+        } catch (e: Exception) {
+            onLine("执行失败：${e.message ?: e.javaClass.simpleName}")
+            onDone(false)
+        }
+    }
+
     /** 在容器内执行一条命令，返回 (成功, 输出)。 */
     fun run(command: String): Pair<Boolean, String> = runWithEnv(command, emptyMap())
 
@@ -226,6 +289,14 @@ class EngineManager(private val context: Context) {
         if (!isArm64()) return false to "容器执行仅支持 arm64-v8a（当前 ${Build.SUPPORTED_ABIS.firstOrNull()}）"
         return try {
             val launcher = File(binDir, "libproroot.so")
+            // 老版本安装时漏设了执行位（error=13 Permission denied），这里每次执行前兜底修复
+            if (!launcher.canExecute()) {
+                listOf("libproroot.so", "libproroot-runtime.so", "libproroot-linker.so",
+                    "libproroot-bridge.so", "libproroot-stub-loader.so").forEach {
+                    File(binDir, it).setExecutable(true, false)
+                }
+                if (!launcher.canExecute()) return false to "引擎二进制无执行权限，请卸载重装"
+            }
             // proroot 用法：-r rootfs  -0 伪 root  --link2symlink  -w 工作目录  命令
             val cmds = listOf(
                 launcher.absolutePath,

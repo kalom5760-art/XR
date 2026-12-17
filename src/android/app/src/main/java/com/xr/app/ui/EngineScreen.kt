@@ -19,7 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -81,8 +85,10 @@ fun EngineScreen(onBack: () -> Unit) {
     var cmd by remember { mutableStateOf("") }
     var sessionLines by remember { mutableStateOf(listOf<TermLine>()) }
     var history by remember { mutableStateOf(listOf<String>()) }
+    var historyIdx by remember { mutableStateOf(-1) }
     var running by remember { mutableStateOf(false) }
     val termScroll = rememberScrollState()
+    val keyboard = LocalSoftwareKeyboardController.current
     var rtProgress by remember { mutableStateOf(-1) }
     var runtimeMsg by remember { mutableStateOf("") }
 
@@ -90,6 +96,36 @@ fun EngineScreen(onBack: () -> Unit) {
     val state = remember(rev) { engine.state() }
     val rtItems = remember(rev) { runtime.items() }
     val logs = remember(rev) { engine.logs() }
+
+    // 执行命令：流式追加输出，回车与按钮共用
+    fun executeCmd(raw: String) {
+        val c = raw.trim()
+        if (running || c.isBlank() || !stats.ready) return
+        sessionLines = sessionLines + TermLine("$ $c", EngineGreen)
+        cmd = ""
+        history = (listOf(c) + history.filter { it != c }).take(30)
+        historyIdx = -1
+        keyboard?.hide()
+        scope.launch {
+            running = true
+            val sb = StringBuilder()
+            engine.runStream(
+                c,
+                onLine = { line ->
+                    sb.appendLine(line)
+                    sessionLines = sessionLines + TermLine(line, Color(0xFFE8E8EC))
+                    scope.launch { termScroll.animateScrollTo(sessionLines.size) }
+                },
+                onDone = { ok ->
+                    running = false
+                    val body = sb.toString().ifBlank { "(无输出)" }.trimEnd()
+                    engine.appendLog("$ $c\n$body")
+                    if (!ok) sessionLines = sessionLines + TermLine("[退出码非0]", EngineRed)
+                    rev++
+                }
+            )
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -299,6 +335,8 @@ fun EngineScreen(onBack: () -> Unit) {
                     textStyle = androidx.compose.ui.text.TextStyle(
                         fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color(0xFFE8E8EC)
                     ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { executeCmd(cmd) }),
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Color(0xFF3A3A44),
                         unfocusedBorderColor = Color(0xFF2A2A32),
@@ -314,19 +352,7 @@ fun EngineScreen(onBack: () -> Unit) {
                         if (running || cmd.isBlank() || !stats.ready) Color(0xFF2A2A32) else EngineOrange,
                         RoundedCornerShape(8.dp)
                     ).clickable(enabled = !running && cmd.isNotBlank() && stats.ready) {
-                        val c = cmd.trim()
-                        sessionLines = sessionLines + TermLine("$ $c", Color(0xFF8A8A92))
-                        cmd = ""
-                        history = (listOf(c) + history.filter { it != c }).take(30)
-                        running = true
-                        scope.launch {
-                            val (ok, out) = withContext(Dispatchers.IO) { engine.run(c) }
-                            running = false
-                            val body = if (out.isBlank()) "(无输出)" else out.trimEnd()
-                            sessionLines = sessionLines + TermLine(body, if (ok) Color(0xFFE8E8EC) else Color(0xFFFF6B6B))
-                            engine.appendLog("$ $c\n$body")
-                            rev++
-                        }
+                        executeCmd(cmd)
                     },
                     contentAlignment = Alignment.Center
                 ) {
@@ -356,6 +382,24 @@ fun EngineScreen(onBack: () -> Unit) {
                             .clickable { cmd = c }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     )
+                }
+            }
+            // 历史命令翻页
+            if (history.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("↑ 上一条", fontSize = 11.sp, color = EngineOrange,
+                        modifier = Modifier.clickable {
+                            val next = (historyIdx + 1).coerceAtMost(history.size - 1)
+                            historyIdx = next; cmd = history[next]
+                        })
+                    Text("↓ 下一条", fontSize = 11.sp, color = EngineOrange,
+                        modifier = Modifier.clickable {
+                            val next = historyIdx - 1
+                            historyIdx = next; cmd = if (next < 0) "" else history[next]
+                        })
+                    Text("历史 ${history.size} 条", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 

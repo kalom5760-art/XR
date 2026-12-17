@@ -77,7 +77,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.theme.XRTheme
 
 private enum class Trailing { Arrow, Switch, None }
-private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox, ModelConfig, Engine, Diagnostics, HelpCommunity, Privacy, ScreenControl }
+private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox, ModelConfig, Engine, Toolchain, Diagnostics, HelpCommunity, Privacy, ScreenControl }
 
 private data class SettingItem(
     val key: String,
@@ -173,6 +173,8 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
     )),
     SettingGroup("引擎", listOf(
         SettingItem("local_engine", "本机引擎", Icons.Filled.Send, Teal, action = Action.Engine,
+            options = emptyList()),
+        SettingItem("toolchain", "工具链", Icons.Filled.Build, Teal, action = Action.Toolchain,
             options = emptyList())
     )),
     SettingGroup("帮助与关于", listOf(
@@ -196,6 +198,7 @@ fun SettingsScreen(
     onSandbox: () -> Unit = {},
     onModelConfig: () -> Unit = {},
     onEngine: () -> Unit = {},
+    onToolchain: () -> Unit = {},
     onDiagnostics: () -> Unit = {},
     onHelpCommunity: () -> Unit = {},
     onPrivacy: () -> Unit = {},
@@ -312,6 +315,7 @@ fun SettingsScreen(
                                         Action.Sandbox -> onSandbox()
                                         Action.ModelConfig -> onModelConfig()
                                         Action.Engine -> onEngine()
+                                        Action.Toolchain -> onToolchain()
                                         Action.Diagnostics -> onDiagnostics()
                                         Action.HelpCommunity -> onHelpCommunity()
                                         Action.Privacy -> onPrivacy()

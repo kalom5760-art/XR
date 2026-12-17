@@ -34,6 +34,7 @@ import com.xr.app.ui.ChatScreen
 import com.xr.app.ui.DiagnosticsScreen
 import com.xr.app.ui.UpdateBanner
 import com.xr.app.ui.EngineScreen
+import com.xr.app.ui.ToolchainScreen
 import com.xr.app.ui.HelpCommunityScreen
 import com.xr.app.ui.MediaScreen
 import com.xr.app.ui.ModelConfigScreen
@@ -172,6 +173,7 @@ fun XRApp(initialReminder: String? = null, sharedText: String? = null) {
                     onSandbox = { navController.navigate(route = "sandbox") },
                     onModelConfig = { navController.navigate(route = "modelconfig") },
                     onEngine = { navController.navigate(route = "engine") },
+                    onToolchain = { navController.navigate(route = "toolchain") },
                     onDiagnostics = { navController.navigate(route = "diagnostics") },
                     onHelpCommunity = { navController.navigate(route = "helpcommunity") },
                     onPrivacy = { navController.navigate(route = "privacy") },
@@ -187,6 +189,7 @@ fun XRApp(initialReminder: String? = null, sharedText: String? = null) {
             composable("sandbox") { SandboxScreen(onBack = { navController.popBackStack() }) }
             composable("modelconfig") { ModelConfigScreen(onBack = { navController.popBackStack() }) }
             composable("engine") { EngineScreen(onBack = { navController.popBackStack() }) }
+            composable("toolchain") { ToolchainScreen(onBack = { navController.popBackStack() }) }
             composable("diagnostics") { DiagnosticsScreen(onBack = { navController.popBackStack() }) }
             composable("helpcommunity") { HelpCommunityScreen(onBack = { navController.popBackStack() }) }
             composable("privacy") { PrivacyScreen(onBack = { navController.popBackStack() }) }
