@@ -1,66 +1,95 @@
 package com.xr.app.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.xr.app.BuildConfig
-import com.xr.app.data.Sandbox
+import com.xr.app.data.EngineManager
+import com.xr.app.data.RuntimeManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val EngineOrange = Color(0xFFE48744)
 private val EngineGreen = Color(0xFF5CB85C)
+private val EngineRed = Color(0xFFD32F2F)
+
+/** 终端的一行输出。 */
+private data class TermLine(val text: String, val color: Color)
 
 /**
- * 本机引擎状态页：如实反映 App 内建命令沙箱的真实状态与能力。
- * 不提供"启动/停止"等假按钮——本引擎随 App 生命周期常驻，命令在调用时即时执行。
+ * 本机引擎页：真 Ubuntu 容器（PRoot）+ 真实终端输出 + 真实日志。
+ * 所有状态都来自真实文件系统统计，不做假展示。
  */
 @Composable
-fun EngineScreen(onBack: () -> Unit, onOpenSandbox: () -> Unit = {}) {
+fun EngineScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val sandbox = remember { Sandbox(context) }
+    val engine = remember { EngineManager(context) }
+    val runtime = remember { RuntimeManager(context, engine.rootfsPath()) }
+    val scope = rememberCoroutineScope()
+
     var rev by remember { mutableStateOf(0) }
-    val logs = remember(rev) { sandbox.logs() }
-    val files = remember(rev) { sandbox.listFiles() }
+    var busy by remember { mutableStateOf(false) }
+    var installMsg by remember { mutableStateOf("") }
+    var installOk by remember { mutableStateOf<Boolean?>(null) }
+    var cmd by remember { mutableStateOf("") }
+    var sessionLines by remember { mutableStateOf(listOf<TermLine>()) }
+    var history by remember { mutableStateOf(listOf<String>()) }
+    var running by remember { mutableStateOf(false) }
+    val termScroll = rememberScrollState()
+    var rtProgress by remember { mutableStateOf(-1) }
+    var runtimeMsg by remember { mutableStateOf("") }
+
+    val stats = remember(rev) { engine.rootfsStats() }
+    val state = remember(rev) { engine.state() }
+    val rtItems = remember(rev) { runtime.items() }
+    val logs = remember(rev) { engine.logs() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -80,114 +109,264 @@ fun EngineScreen(onBack: () -> Unit, onOpenSandbox: () -> Unit = {}) {
         }
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+            Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())
         ) {
-            Spacer(Modifier.height(12.dp))
-            // 状态卡
-            Card {
+            // 引擎状态卡：显示真实统计
+            CardBox {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(52.dp).background(EngineOrange.copy(alpha = 0.15f), RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Build, contentDescription = null, tint = EngineOrange,
                             modifier = Modifier.size(28.dp))
                     }
-                    Spacer(Modifier.padding(horizontal = 10.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("命令沙箱", fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                        Text("Ubuntu 24.04", fontSize = 17.sp, fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(7.dp).background(EngineGreen, RoundedCornerShape(4.dp)))
-                            Spacer(Modifier.padding(horizontal = 4.dp))
-                            Text("运行中 · 随 App 常驻", fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(state.detail, fontSize = 12.sp,
+                            color = if (stats.ready) EngineGreen else EngineOrange)
+                    }
+                    if (!stats.ready) {
+                        Button(
+                            onClick = {
+                                busy = true; installMsg = "正在解压 rootfs（约 30MB，首次较慢）…"; installOk = null
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) { engine.install() }
+                                    busy = false
+                                    installOk = r.first
+                                    installMsg = r.second
+                                    Toast.makeText(context, r.second, Toast.LENGTH_LONG).show()
+                                    rev++
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            else Text("安装引擎")
                         }
                     }
                 }
-            }
-
-            SectionTitle("运行环境")
-            Card {
-                InfoRow("引擎版本", BuildConfig.VERSION_NAME)
-                InfoRow("Android 版本", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                InfoRow("设备架构", Build.SUPPORTED_ABIS.firstOrNull() ?: "未知")
-                InfoRow("设备型号", Build.MODEL)
-                InfoRow("版本代码", "${com.xr.app.BuildConfig.VERSION_CODE}")
-                InfoRow("沙箱目录", sandbox.rootDir.absolutePath)
-            }
-
-            SectionTitle("命令能力")
-            Card {
-                InfoRow("可用命令", "12 条（白名单）")
-                InfoRow("沙箱文件", "${files.size} 个")
-                InfoRow("执行日志", "${logs.size} 条")
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().background(EngineOrange, RoundedCornerShape(20.dp))
-                    .clickable(onClick = onOpenSandbox).padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center) {
-                    Text("打开命令终端", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                if (busy) {
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        progress = { 1f }, modifier = Modifier.fillMaxWidth().height(3.dp),
+                        color = EngineOrange
+                    )
+                    Text(installMsg, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (installMsg.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(installMsg, fontSize = 12.sp,
+                        color = if (installOk == true) EngineGreen else EngineRed)
                 }
             }
 
-            SectionTitle("命令日志")
-            Card {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("最近 ${logs.size} 条真实执行记录", fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    IconButton(onClick = {
-                        sandbox.clearLogs(); rev++
-                        Toast.makeText(context, "日志已清空", Toast.LENGTH_SHORT).show()
-                    }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.Delete, contentDescription = "清空日志",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            // 运行时清单
+            Spacer(Modifier.height(16.dp))
+            Text("运行时", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = EngineOrange)
+            Spacer(Modifier.height(6.dp))
+            CardBox {
+                rtItems.forEach { item ->
+                    val isDsh = item.name.contains("DeepSeek", true)
+                    val depsOk = !isDsh || runtime.dshDependenciesInstalled()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(
+                            if (item.installed && depsOk) EngineGreen else EngineRed, RoundedCornerShape(4.dp)))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${item.name} ${item.version}", fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                when {
+                                    !item.installed -> "未安装"
+                                    isDsh && !depsOk -> "待装依赖"
+                                    else -> "已安装"
+                                },
+                                fontSize = 11.sp,
+                                color = if (item.installed && depsOk) EngineGreen else EngineRed
+                            )
+                        }
+                        if (!item.installed) {
+                            Button(onClick = {
+                                rtProgress = 0
+                                scope.launch {
+                                    val key = if (item.name.contains("Node", true)) "node" else "dsh"
+                                    val r = withContext(Dispatchers.IO) {
+                                        runtime.install(key) { pct -> rtProgress = pct }
+                                    }
+                                    runtimeMsg = r.second
+                                    rtProgress = -1
+                                    Toast.makeText(context, r.second, Toast.LENGTH_LONG).show()
+                                    rev++
+                                }
+                            }, enabled = rtProgress < 0, modifier = Modifier.height(32.dp)) {
+                                Text("安装", fontSize = 12.sp)
+                            }
+                        } else if (isDsh && !depsOk) {
+                            Button(onClick = {
+                                busy = true
+                                installMsg = "正在容器内安装 DSH 依赖…"
+                                installOk = null
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) {
+                                        engine.installDshDependencies { installMsg = it }
+                                    }
+                                    busy = false
+                                    installOk = r.first
+                                    installMsg = r.second
+                                    Toast.makeText(context, r.second, Toast.LENGTH_LONG).show()
+                                    rev++
+                                }
+                            }, enabled = !busy, modifier = Modifier.height(32.dp)) {
+                                Text("装依赖", fontSize = 12.sp)
+                            }
+                        }
                     }
                 }
-                if (logs.isEmpty()) {
-                    Text("暂无执行记录。到命令终端执行一条命令试试。", fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(top = 6.dp))
+                if (rtProgress >= 0) {
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { rtProgress / 100f },
+                        modifier = Modifier.fillMaxWidth().height(5.dp), color = EngineOrange
+                    )
+                    Text("下载中 $rtProgress%", fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (runtimeMsg.isNotBlank()) {
+                    Text(runtimeMsg, fontSize = 12.sp, color = EngineOrange)
+                }
+            }
+
+            // 终端：真终端形态——连续输出区 + 底部固定输入行
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("终端", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = EngineOrange,
+                    modifier = Modifier.weight(1f))
+                if (sessionLines.isNotEmpty()) {
+                    Text("清屏", fontSize = 12.sp, color = EngineRed,
+                        modifier = Modifier.clickable {
+                            sessionLines = emptyList()
+                            scope.launch { withContext(Dispatchers.IO) { engine.clearLogs() } }
+                        })
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            // 输出区（连续会话记录）——高度随内容自适应，不留大片空白
+            Box(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 96.dp, max = 420.dp)
+                    .background(Color(0xFF101014), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .verticalScroll(termScroll)
+            ) {
+                if (sessionLines.isEmpty()) {
+                    Text(
+                        if (stats.ready) "输入命令后回车执行。"
+                        else "引擎未就绪，请先安装引擎。",
+                        fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                        color = Color(0xFF8A8A92), lineHeight = 18.sp
+                    )
                 } else {
-                    logs.take(20).forEach { log ->
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.Top) {
-                            Box(Modifier.size(7.dp).padding(top = 4.dp)
-                                .background(if (log.ok) EngineGreen else Color(0xFFD32F2F), RoundedCornerShape(4.dp)))
-                            Spacer(Modifier.padding(horizontal = 6.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(log.command, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
-                                Text("${log.time} · ${log.elapsedMs}ms", fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SelectionContainer {
+                        Column {
+                            sessionLines.forEach { line ->
+                                Text(
+                                    line.text,
+                                    fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                    color = line.color, lineHeight = 18.sp
+                                )
                             }
                         }
                     }
                 }
             }
+            // 输入行（固定在输出区下方）
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(Color(0xFF101014), RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("$", fontSize = 14.sp, fontFamily = FontFamily.Monospace, color = EngineGreen)
+                Spacer(Modifier.width(6.dp))
+                OutlinedTextField(
+                    value = cmd,
+                    onValueChange = { cmd = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("输入命令…", fontSize = 13.sp, color = Color(0xFF6A6A72)) },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = Color(0xFFE8E8EC)
+                    ),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF3A3A44),
+                        unfocusedBorderColor = Color(0xFF2A2A32),
+                        focusedContainerColor = Color(0xFF16161C),
+                        unfocusedContainerColor = Color(0xFF16161C),
+                        cursorColor = EngineGreen
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(40.dp).background(
+                        if (running || cmd.isBlank() || !stats.ready) Color(0xFF2A2A32) else EngineOrange,
+                        RoundedCornerShape(8.dp)
+                    ).clickable(enabled = !running && cmd.isNotBlank() && stats.ready) {
+                        val c = cmd.trim()
+                        sessionLines = sessionLines + TermLine("$ $c", Color(0xFF8A8A92))
+                        cmd = ""
+                        history = (listOf(c) + history.filter { it != c }).take(30)
+                        running = true
+                        scope.launch {
+                            val (ok, out) = withContext(Dispatchers.IO) { engine.run(c) }
+                            running = false
+                            val body = if (out.isBlank()) "(无输出)" else out.trimEnd()
+                            sessionLines = sessionLines + TermLine(body, if (ok) Color(0xFFE8E8EC) else Color(0xFFFF6B6B))
+                            engine.appendLog("$ $c\n$body")
+                            rev++
+                        }
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (running) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                    else Text("↵", fontSize = 18.sp, color = Color.White)
+                }
+            }
+            // 常用命令
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "uname -a" to "系统",
+                    "cat /etc/os-release" to "版本",
+                    "node -v" to "Node",
+                    "df -h /" to "磁盘",
+                    "ls /" to "根目录"
+                ).forEach { (c, label) ->
+                    Text(
+                        label,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                RoundedCornerShape(8.dp)
+                            )
+                            .clickable { cmd = c }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = EngineOrange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp))
-}
-
-@Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().background(
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp)
-        ).padding(16.dp), content = content
-    )
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-        Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f))
-        Text(value, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1.6f))
-    }
+private fun CardBox(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(16.dp)
+    ).padding(16.dp), content = content)
 }

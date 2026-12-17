@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "description": "XR 引擎运行时描述符：声明式资产清单，安装时按 SHA256 校验完整性",
+  "node": {
+    "name": "Node.js",
+    "version": "22.22.0",
+    "url": "https://nodejs.org/dist/v22.22.0/node-v22.22.0-linux-arm64.tar.gz",
+    "sha256": "25ba95dfb96871fa2ef977f11f95ea90818c8fa15c0f2110771db08d4ba423be",
+    "installDir": "usr/local/lib/node"
+  },
+  "dsh": {
+    "name": "DeepSeek Harness",
+    "version": "0.3.0-rc.3",
+    "url": "https://registry.npmjs.org/@deepseek-ai/dsh/-/dsh-0.3.0-rc.3.tgz",
+    "sha256": "1a2b525d5892a1a5c76558d15d1cc599b2dae3c4fe5266e27172c3d15ddc7b8d",
+    "installDir": "usr/local/lib/node_modules/@deepseek-ai/dsh"
+  }
+}

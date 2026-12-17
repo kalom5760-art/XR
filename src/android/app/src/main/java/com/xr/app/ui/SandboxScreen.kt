@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.xr.app.data.Sandbox
 import com.xr.app.data.ShellResult
 import kotlinx.coroutines.Dispatchers
@@ -86,8 +87,8 @@ fun SandboxScreen(onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Linux 沙箱", style = MaterialTheme.typography.titleLarge)
-                    Text(sandbox.info(), style = MaterialTheme.typography.labelSmall)
+                    Text("命令执行器", style = MaterialTheme.typography.titleLarge)
+                    Text("Android shell · ${sandbox.info()}", style = MaterialTheme.typography.labelSmall)
                 }
                 IconButton(onClick = { refreshFiles(); message = "已刷新文件" }) {
                     Icon(Icons.Filled.Refresh, contentDescription = "刷新")
@@ -99,6 +100,14 @@ fun SandboxScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                Text(
+                    "这是 Android 系统的 shell（白名单命令），不是 Linux 容器。" +
+                    "需要完整的 Ubuntu 环境、Node.js 与 DSH，请到「设置 → 本机引擎」。",
+                    fontSize = 12.sp, lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),

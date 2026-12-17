@@ -42,7 +42,12 @@ import com.xr.app.ui.theme.FontSizes
 import com.xr.app.ui.theme.XRTheme
 
 @Composable
-fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}, reminderMessage: String? = null, sharedText: String? = null) {
+fun ChatScreen(
+    onSettings: () -> Unit = {},
+    onBack: () -> Unit = {},
+    reminderMessage: String? = null,
+    sharedText: String? = null
+) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val store = remember { SettingsStore.get(context) }
@@ -53,6 +58,34 @@ fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}, reminderMes
     var modelLabel by remember { mutableStateOf(store.customModel.ifEmpty { "暂无模型" }) }
     val fontSize = (16 * FontSizes.scaleOf(store.fontScale)).sp
     val listState = rememberLazyListState()
+
+    // 退出守卫：有未发送内容 / 正在生成时，返回键先弹确认，避免误触丢失。
+    // 只在聊天页（本 composable 活跃）注册，子页的返回完全交给 NavHost，不会双重弹栈。
+    val hasPending = input.isNotBlank() || vm.isThinking
+    var showExitConfirm by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = true) {
+        if (hasPending) showExitConfirm = true else onBack()
+    }
+    val requestExit = {
+        if (hasPending) showExitConfirm = true else onBack()
+    }
+    if (showExitConfirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text("退出 XR？") },
+            text = { Text(if (vm.isThinking) "正在生成回答，退出将中断本次回答。" else "输入框里还有未发送的内容。") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showExitConfirm = false; onBack() }) {
+                    Text("退出")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showExitConfirm = false }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         vm.bind(scope)
@@ -117,7 +150,6 @@ fun ChatScreen(onSettings: () -> Unit = {}, onBack: () -> Unit = {}, reminderMes
                 model = modelLabel,
                 subtitle = subtitle,
                 onSettings = { refreshModel(); onSettings() },
-                onBack = onBack,
                 fontSize = fontSize
             )
 

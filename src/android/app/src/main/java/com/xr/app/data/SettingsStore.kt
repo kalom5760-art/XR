@@ -68,6 +68,11 @@ class SettingsStore(context: Context) {
         get() = getString("search_api_key", "")
         set(value) = putString("search_api_key", value)
 
+    /** 最近一次从服务端拉取的模型列表（JSON 数组缓存）。 */
+    var modelListCache: String
+        get() = getString("model_list_cache", "[]")
+        set(value) = putString("model_list_cache", value)
+
     var voice: String
         get() = getString("voice", "系统")
         set(value) = putString("voice", value)

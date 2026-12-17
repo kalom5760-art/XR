@@ -68,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -76,7 +77,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.theme.XRTheme
 
 private enum class Trailing { Arrow, Switch, None }
-private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox, ModelConfig, Engine, Diagnostics, HelpCommunity, Privacy }
+private enum class Action { None, Single, Text, Info, SwitchToggle, SystemPermission, Notification, TestNotification, ResetMemory, About, PhoneTools, Skills, SearchSettings, Media, Triggers, Sandbox, ModelConfig, Engine, Diagnostics, HelpCommunity, Privacy, ScreenControl }
 
 private data class SettingItem(
     val key: String,
@@ -87,7 +88,8 @@ private data class SettingItem(
     val action: Action = Action.None,
     val options: List<String> = emptyList(),
     val isPassword: Boolean = false,
-    val infoLines: List<String> = emptyList()
+    val infoLines: List<String> = emptyList(),
+    val phIcon: Int? = null  // Phosphor 矢量图 drawable id；有值时优先用它
 )
 
 private data class SettingGroup(val title: String, val items: List<SettingItem>)
@@ -129,15 +131,25 @@ private fun buildGroups(context: android.content.Context): List<SettingGroup> {
         SettingItem("system_prompt", "人设与系统提示词", Icons.Filled.AccountCircle, Purple, action = Action.Text)
     )),
     SettingGroup("能力", listOf(
-        SettingItem("手机操控", "手机操控", Icons.Filled.Phone, Orange, Trailing.Arrow, Action.PhoneTools),
+        SettingItem("手机操控", "手机操控", Icons.Filled.Phone, Orange, Trailing.Arrow, Action.PhoneTools,
+            phIcon = PhIcons.Gear),
+        SettingItem("screen_control", "屏幕控制", Icons.Filled.Build, Pink, Trailing.Arrow, Action.ScreenControl,
+            phIcon = PhIcons.Sparkle),
         SettingItem("search_mode", "联网搜索", Icons.Filled.LocationOn, Blue, action = Action.Single,
+            phIcon = PhIcons.Search,
             options = listOf("默认", "始终开启", "始终关闭")),
-        SettingItem("search_test", "搜索测试", Icons.Filled.Search, Blue, action = Action.SearchSettings),
-        SettingItem("image_video", "图像与视频", Icons.Filled.PlayArrow, Pink, action = Action.Media),
-        SettingItem("skills", "技能 Skills", Icons.Filled.Star, Purple, action = Action.Skills),
-        SettingItem("triggers", "触发配置", Icons.Filled.Settings, Amber, action = Action.Triggers),
-        SettingItem("sandbox", "Linux 沙箱", Icons.Filled.Build, Teal, action = Action.Sandbox),
-        SettingItem("memory", "记忆管理", Icons.Filled.List, Gray, action = Action.ResetMemory)
+        SettingItem("search_test", "搜索测试", Icons.Filled.Search, Blue, action = Action.SearchSettings,
+            phIcon = PhIcons.Funnel),
+        SettingItem("image_video", "图像与视频", Icons.Filled.PlayArrow, Pink, action = Action.Media,
+            phIcon = PhIcons.Image),
+        SettingItem("skills", "技能 Skills", Icons.Filled.Star, Purple, action = Action.Skills,
+            phIcon = PhIcons.Sparkle),
+        SettingItem("triggers", "触发配置", Icons.Filled.Settings, Amber, action = Action.Triggers,
+            phIcon = PhIcons.Clock),
+        SettingItem("sandbox", "命令执行器", Icons.Filled.Build, Teal, action = Action.Sandbox,
+            phIcon = PhIcons.Terminal),
+        SettingItem("memory", "记忆管理", Icons.Filled.List, Gray, action = Action.ResetMemory,
+            phIcon = PhIcons.Brain)
     )),
     SettingGroup("外观", listOf(
         SettingItem("theme", "主题", Icons.Filled.Star, Blue, action = Action.Single,
@@ -186,7 +198,8 @@ fun SettingsScreen(
     onEngine: () -> Unit = {},
     onDiagnostics: () -> Unit = {},
     onHelpCommunity: () -> Unit = {},
-    onPrivacy: () -> Unit = {}
+    onPrivacy: () -> Unit = {},
+    onScreenControl: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val store = remember { SettingsStore.get(context) }
@@ -258,7 +271,7 @@ fun SettingsScreen(
                     )
                 )
             }
-            EngineCard()
+            EngineCard(onClick = onEngine)
             LazyColumn(Modifier.fillMaxSize()) {
                 buildGroups(context).forEach { group ->
                     val matched = group.items.filter { it.title.contains(query, ignoreCase = true) }
@@ -302,6 +315,7 @@ fun SettingsScreen(
                                         Action.Diagnostics -> onDiagnostics()
                                         Action.HelpCommunity -> onHelpCommunity()
                                         Action.Privacy -> onPrivacy()
+                                        Action.ScreenControl -> onScreenControl()
                                         Action.SystemPermission -> openAppDetails(context)
                                         Action.Notification -> openNotificationSettings(context)
                                         Action.TestNotification -> {
@@ -429,8 +443,9 @@ private fun openNotificationSettings(context: Context) {
 }
 
 @Composable
-private fun EngineCard() {
-    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+private fun EngineCard(onClick: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(44.dp).background(Teal.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
@@ -448,7 +463,7 @@ private fun EngineCard() {
                     Text(text = "运行中 · XR ${com.xr.app.BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Icon(Icons.Filled.PlayArrow, contentDescription = null,
+            Icon(painterResource(PhIcons.Play), contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
     }
@@ -471,7 +486,12 @@ private fun SettingRow(
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).background(item.iconTint.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center) {
-            Icon(item.icon, contentDescription = null, tint = item.iconTint, modifier = Modifier.size(21.dp))
+            if (item.phIcon != null) {
+                Icon(painterResource(item.phIcon), contentDescription = null,
+                    tint = item.iconTint, modifier = Modifier.size(21.dp))
+            } else {
+                Icon(item.icon, contentDescription = null, tint = item.iconTint, modifier = Modifier.size(21.dp))
+            }
         }
         Spacer(Modifier.width(14.dp))
         Text(text = item.title, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface,
@@ -482,7 +502,7 @@ private fun SettingRow(
                     Text(text = displayValue, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(6.dp))
                 }
-                Icon(Icons.Filled.PlayArrow, contentDescription = null,
+                Icon(painterResource(PhIcons.Play), contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
             }
             Trailing.Switch -> Switch(checked = checked, onCheckedChange = onCheckedChange,

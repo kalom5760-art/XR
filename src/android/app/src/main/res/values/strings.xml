@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">XR</string>
+    <string name="screen_control_desc">XR 屏幕控制：代为点击、滑动、输入文字并读取屏幕控件内容，用于 AI 帮你操作手机。数据仅在本机处理。</string>
 </resources>

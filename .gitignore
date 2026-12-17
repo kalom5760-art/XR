@@ -28,6 +28,16 @@ Thumbs.db
 __pycache__/
 *.pyc
 
-# Kotlin ���������־
+# Kotlin ���������־
 .kotlin/
 src/android/.kotlin/
+
+# 设计候选稿与一次性探索脚本（定稿已入库，这些是过程产物）
+assets/branding/candidates/
+scripts/extract_proot.py
+scripts/svg_render.py
+scripts/svg_to_vector.py
+scripts/render_candidates.py
+scripts/make_new_icon.py
+scripts/verify_rootfs.py
+scripts/TarProbe.kt

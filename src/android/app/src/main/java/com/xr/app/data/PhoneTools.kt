@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
@@ -112,6 +113,156 @@ class PhoneTools(private val context: Context) {
         } catch (e: Exception) {
             // 无可用 Activity 时忽略
         }
+    }
+
+    // ==== 真实手机控制能力 ====
+
+    /** 按名字打开任意 App：查系统已装应用列表匹配名字，命中即拉起。 */
+    fun openApp(appName: String): Boolean {
+        return try {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val apps = pm.queryIntentActivities(intent, 0)
+            val target = apps.firstOrNull { info ->
+                val label = info.loadLabel(pm)?.toString() ?: ""
+                label.equals(appName, ignoreCase = true) || label.contains(appName, ignoreCase = true)
+            } ?: return false
+            val launch = pm.getLaunchIntentForPackage(target.activityInfo.packageName) ?: return false
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 列出可打开的常用 App 名（供对话提示）。 */
+    fun listApps(): List<String> {
+        return try {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(intent, 0)
+                .mapNotNull { it.loadLabel(pm)?.toString() }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .sorted()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** 设置闹钟：调系统时钟 App，to点响铃。 */
+    fun setAlarm(hour: Int, minute: Int, label: String = "XR 闹钟"): Boolean {
+        return try {
+            val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+                putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute)
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 设置倒计时（分钟）。 */
+    fun startTimer(seconds: Int, label: String = "XR 计时"): Boolean {
+        return try {
+            val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds)
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 调整系统亮度（0-255，写入系统 Setting 需要写权限，失败时跳亮度设置页）。 */
+    fun setBrightness(percent: Int): Boolean {
+        return try {
+            val p = percent.coerceIn(0, 100)
+            val val255 = p * 255 / 100
+            val ok = Settings.System.putInt(
+                context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, val255
+            )
+            if (!ok) { openBrightnessSettings(); false } else true
+        } catch (e: Exception) {
+            openBrightnessSettings()
+            false
+        }
+    }
+
+    private fun openBrightnessSettings() {
+        try {
+            context.startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) { }
+    }
+
+    /** 调整媒体音量。 */
+    fun setVolume(percent: Int): Boolean {
+        return try {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager ?: return false
+            val p = percent.coerceIn(0, 100)
+            val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, max * p / 100, 0)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 打开 WiFi 设置面板。 */
+    fun openWifiPanel(): Boolean {
+        return try {
+            context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** 打开蓝牙设置面板。 */
+    fun openBluetoothPanel(): Boolean {
+        return try {
+            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** 拨打电话（拉起拨号盘，不直接拨出）。 */
+    fun dial(phone: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** 发短信（拉起短信编辑）。 */
+    fun sendSms(phone: String, body: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
+                putExtra("sms_body", body)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) { false }
+    }
+
+    /** 打开网页。 */
+    fun openUrl(url: String): Boolean {
+        return try {
+            val full = if (!url.startsWith("http")) "https://$url" else url
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(full)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) { false }
     }
 
     /** 中文朗读；首次调用会异步初始化 TTS，就绪后自动朗读。 */

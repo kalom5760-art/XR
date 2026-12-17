@@ -15,6 +15,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,6 +32,7 @@ import com.xr.app.data.SettingsStore
 import com.xr.app.ui.AboutScreen
 import com.xr.app.ui.ChatScreen
 import com.xr.app.ui.DiagnosticsScreen
+import com.xr.app.ui.UpdateBanner
 import com.xr.app.ui.EngineScreen
 import com.xr.app.ui.HelpCommunityScreen
 import com.xr.app.ui.MediaScreen
@@ -37,6 +41,7 @@ import com.xr.app.ui.PhoneToolsScreen
 import com.xr.app.ui.PrivacyScreen
 import com.xr.app.ui.SandboxScreen
 import com.xr.app.ui.SearchTestScreen
+import com.xr.app.ui.ScreenControlScreen
 import com.xr.app.ui.SettingsScreen
 import com.xr.app.ui.SkillsScreen
 import com.xr.app.ui.TriggersScreen
@@ -103,11 +108,33 @@ fun XRApp(initialReminder: String? = null, sharedText: String? = null) {
     // themeRev 参与重组；读 store.theme 触发刷新
     androidx.compose.runtime.remember(themeRev) { darkTheme }
 
+    // App 启动自动检查更新：发现新版本时显示顶部横幅
+    var newVersion by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        runCatching {
+            val r = com.xr.app.data.UpdateChecker().latest(store.githubToken)
+            if (r.ok && r.release != null &&
+                com.xr.app.data.compareVersion(r.release.version, com.xr.app.BuildConfig.VERSION_NAME) > 0
+            ) {
+                newVersion = r.release.version
+            }
+        }
+    }
+
     XRTheme(darkTheme = darkTheme, motionEnabled = store.switchOn("动效与过渡", true)) {
         val navController = rememberNavController()
         val exitApp = { (context as? android.app.Activity)?.finish(); Unit }
+        // 系统返回键交给 NavHost 默认处理：子页回上一级、根页交给 ChatScreen 的退出守卫。
+        // 不要再在 NavHost 外面另加 BackHandler，否则会双重弹栈（一次返回跳过两级）。
         // 页面跳转：横向滑动推进（非淡入淡出）。前进新页从右入、旧页左出；返回反向。
         val slideSpec: FiniteAnimationSpec<IntOffset> = tween(280)
+        Column(Modifier.fillMaxSize()) {
+        if (newVersion != null) {
+            UpdateBanner(version = newVersion!!) {
+                navController.navigate(route = "about")
+                newVersion = null
+            }
+        }
         NavHost(
             navController = navController,
             startDestination = "chat",
@@ -147,7 +174,8 @@ fun XRApp(initialReminder: String? = null, sharedText: String? = null) {
                     onEngine = { navController.navigate(route = "engine") },
                     onDiagnostics = { navController.navigate(route = "diagnostics") },
                     onHelpCommunity = { navController.navigate(route = "helpcommunity") },
-                    onPrivacy = { navController.navigate(route = "privacy") }
+                    onPrivacy = { navController.navigate(route = "privacy") },
+                    onScreenControl = { navController.navigate(route = "screencontrol") }
                 )
             }
             composable("about") { AboutScreen(onBack = { navController.popBackStack() }) }
@@ -158,15 +186,12 @@ fun XRApp(initialReminder: String? = null, sharedText: String? = null) {
             composable("triggers") { TriggersScreen(onBack = { navController.popBackStack() }) }
             composable("sandbox") { SandboxScreen(onBack = { navController.popBackStack() }) }
             composable("modelconfig") { ModelConfigScreen(onBack = { navController.popBackStack() }) }
-            composable("engine") {
-                EngineScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenSandbox = { navController.navigate(route = "sandbox") }
-                )
-            }
+            composable("engine") { EngineScreen(onBack = { navController.popBackStack() }) }
             composable("diagnostics") { DiagnosticsScreen(onBack = { navController.popBackStack() }) }
             composable("helpcommunity") { HelpCommunityScreen(onBack = { navController.popBackStack() }) }
             composable("privacy") { PrivacyScreen(onBack = { navController.popBackStack() }) }
+            composable("screencontrol") { ScreenControlScreen(onBack = { navController.popBackStack() }) }
         }
+        } // Column
     }
 }

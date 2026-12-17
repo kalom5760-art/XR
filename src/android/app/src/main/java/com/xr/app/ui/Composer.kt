@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -164,7 +165,7 @@ fun Composer(
                                 disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                             )
                         ) {
-                            Icon(Icons.Rounded.ArrowUpward, contentDescription = "发送")
+                            Icon(painterResource(PhIcons.ArrowUp), contentDescription = "发送")
                         }
                     }
                 }
@@ -192,7 +193,7 @@ fun Composer(
                             contentColor = Color.White
                         )
                     ) {
-                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "发送")
+                        Icon(painterResource(PhIcons.ArrowUp), contentDescription = "发送")
                     }
                 }
             }

@@ -34,7 +34,6 @@ fun ChatTopBar(
     model: String,
     subtitle: String,
     onSettings: () -> Unit,
-    onBack: () -> Unit,
     fontSize: androidx.compose.ui.unit.TextUnit
 ) {
     // 以 16.sp 为基准按用户字号档位等比缩放；默认档位下即为 18/14/12.sp
@@ -48,24 +47,13 @@ fun ChatTopBar(
             .fillMaxWidth()
             .padding(bottom = 16.dp)
     ) {
-        // 第一行：返回箭头 / 居中标题 XR / 设置齿轮，固定 56.dp
+        // 第一行：居中标题 XR / 设置齿轮，固定 56.dp
+        // 聊天页是根页面，没有"上一级"，所以不放返回箭头（退出用系统返回键）。
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .size(48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
             Text(
                 text = "XR",
                 modifier = Modifier.align(Alignment.Center),

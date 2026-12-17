@@ -28,6 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +60,7 @@ fun PhoneToolsScreen(onBack: () -> Unit) {
     var dndOn by remember { mutableStateOf(false) }
     var copyText by remember { mutableStateOf("XR 手机操控测试文本") }
     var clipboard by remember { mutableStateOf("（尚未读取）") }
+    var appName by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
         onDispose { tools.shutdown() }
@@ -88,6 +92,38 @@ fun PhoneToolsScreen(onBack: () -> Unit) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(pad).padding(horizontal = 16.dp)
         ) {
+            item {
+                // 真实控制：打开任意 App
+                ToolCard(
+                    icon = Icons.Filled.Build,
+                    title = "打开应用",
+                    subtitle = "输入名字拉起对应 App（微信/QQ/浏览器…）",
+                    onClick = {
+                        if (appName.isBlank()) {
+                            feedback("先在下方输入应用名")
+                        } else {
+                            val ok = tools.openApp(appName.trim())
+                            feedback(if (ok) "已打开 ${appName.trim()}" else "没找到「${appName.trim()}」，请确认已安装")
+                        }
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
+                TextField(
+                    value = appName, onValueChange = { appName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("应用名，如：微信") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    )
+                )
+                Spacer(Modifier.height(14.dp))
+            }
+
             item {
                 ToolCard(
                     icon = Icons.Filled.Build,
