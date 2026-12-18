@@ -70,3 +70,4 @@ Set-Location $proj
 | 09-BACKUP-CLEANUP-POLICY.md | 备份恢复与冗余清理 |
 | 10-ACCEPTANCE-CRITERIA.md | 功能验收标准 |
 | 11-AGENT-ONBOARDING.md | 其他 AI 接入指南 |
+| 12-TECHNICAL-FACTS.md | 项目完整技术事实（依赖/权限/配置键/资源/路由/文件树） |

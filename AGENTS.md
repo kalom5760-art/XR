@@ -1,6 +1,7 @@
 # AGENTS.md — XR 项目 AI 接手指令
 
 > 本文件供 AI 编码助手自动读取。其他 AI 接手本项目时，**读完这一份即可继承当前状态**。
+> 项目全部技术事实（依赖/权限/配置键/资源/路由/文件树）见根目录 `12-TECHNICAL-FACTS.md`。
 > 详细文档见根目录 `00-START-HERE.md` ~ `11-AGENT-ONBOARDING.md`。
 
 ## 项目身份
